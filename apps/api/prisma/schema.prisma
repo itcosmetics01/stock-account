@@ -1,0 +1,242 @@
+// Stock & Sales data model.
+//
+// - Money is stored as integers in minor units: `...EurCents` and `...BdtPoisha` (৳1 = 100 poisha).
+// - Exchange rates are taka per €1, Decimal(10,4). Each purchase, shipment and euro expense keeps the
+//   rate in force when it was entered, so changing the business rate never changes past costs.
+// - Business dates are `@db.Date`; timestamps are `DateTime`.
+// - Records that can be undone have `deletedAt` (soft delete).
+// - Stock, landed cost and profit are computed by the costing engine (packages/shared), not stored.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  STAFF
+}
+
+enum PaymentStatus {
+  PAID
+  PENDING
+}
+
+enum DeliveryStatus {
+  PENDING
+  DELIVERED
+  RETURNED
+}
+
+enum PaymentMethod {
+  BKASH
+  NAGAD
+  ROCKET
+  CASH_ON_DELIVERY
+  BANK
+  OTHER
+}
+
+enum ShipmentMethod {
+  COURIER
+  LUGGAGE
+  CARGO
+  POST
+}
+
+enum ShipmentStatus {
+  PREPARING
+  IN_TRANSIT
+  ARRIVED
+}
+
+enum ExpenseType {
+  FACEBOOK_ADS
+  PACKAGING
+  LOCAL_DELIVERY
+  OTHER
+}
+
+enum Currency {
+  EUR
+  BDT
+}
+
+model Business {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  name              String
+  /// Taka per €1: the default rate for new entries.
+  eurToBdt          Decimal  @default(142) @db.Decimal(10, 4)
+  /// A product is "low" when 0 < in stock ≤ this.
+  lowStockThreshold Int      @default(2)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  users       User[]
+  products    Product[]
+  shipments   Shipment[]
+  purchases   Purchase[]
+  sales       Sale[]
+  adjustments StockAdjustment[]
+  expenses    Expense[]
+}
+
+model User {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  businessId   String    @db.Uuid
+  /// Stored lower-case.
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         Role      @default(OWNER)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+}
+
+model Product {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  businessId         String    @db.Uuid
+  /// Unique per business, ignoring case (enforced in the service layer).
+  name               String
+  barcode            String?
+  category           String?
+  sellPriceBdtPoisha Int?
+  notes              String?
+  archivedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  business    Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  purchases   Purchase[]
+  sales       Sale[]
+  adjustments StockAdjustment[]
+
+  // Postgres allows many NULL barcodes under a unique index.
+  @@unique([businessId, barcode])
+  @@index([businessId, name])
+}
+
+model Shipment {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  businessId       String         @db.Uuid
+  /// "S1", "S2"... unique per business, including deleted shipments.
+  code             String
+  sentOn           DateTime       @db.Date
+  method           ShipmentMethod
+  status           ShipmentStatus @default(PREPARING)
+  shippingEurCents Int            @default(0)
+  customsBdtPoisha Int            @default(0)
+  eurToBdt         Decimal        @db.Decimal(10, 4)
+  notes            String?
+  deletedAt        DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  business  Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  purchases Purchase[]
+
+  @@unique([businessId, code])
+  @@index([businessId, sentOn])
+}
+
+model Purchase {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  businessId        String    @db.Uuid
+  productId         String    @db.Uuid
+  shipmentId        String?   @db.Uuid
+  quantity          Int
+  /// null = price not known yet.
+  unitPriceEurCents Int?
+  eurToBdt          Decimal   @db.Decimal(10, 4)
+  shop              String?
+  purchasedOn       DateTime  @db.Date
+  notes             String?
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  product  Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  shipment Shipment? @relation(fields: [shipmentId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, purchasedOn])
+  @@index([businessId, productId])
+  @@index([shipmentId])
+}
+
+model Sale {
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  businessId         String         @db.Uuid
+  productId          String         @db.Uuid
+  quantity           Int
+  unitPriceBdtPoisha Int
+  customerName       String?
+  customerPhone      String?
+  paymentStatus      PaymentStatus  @default(PENDING)
+  paymentMethod      PaymentMethod?
+  deliveryStatus     DeliveryStatus @default(PENDING)
+  soldOn             DateTime       @db.Date
+  notes              String?
+  deletedAt          DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, soldOn])
+  @@index([businessId, productId])
+  @@index([businessId, paymentStatus])
+  @@index([businessId, deliveryStatus])
+}
+
+model StockAdjustment {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  businessId String    @db.Uuid
+  productId  String    @db.Uuid
+  /// Signed change to the stock.
+  delta      Int
+  /// "Stock count", "Damaged", "Gift"...
+  reason     String
+  adjustedOn DateTime  @db.Date
+  deletedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, productId])
+  @@index([businessId, adjustedOn])
+}
+
+model Expense {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  businessId  String      @db.Uuid
+  type        ExpenseType
+  /// Cents when the currency is EUR, poisha when it is BDT.
+  amountMinor Int
+  currency    Currency
+  /// Required when the currency is EUR.
+  eurToBdt    Decimal?    @db.Decimal(10, 4)
+  spentOn     DateTime    @db.Date
+  notes       String?
+  deletedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, spentOn])
+}

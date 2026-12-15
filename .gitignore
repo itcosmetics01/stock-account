@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# generated
+apps/api/src/generated/
+
+# env files (only the .example files are committed)
+.env
+.env.*
+!.env.example
+
+# tests and tooling
+coverage/
+.vitest/
+
+# OS / editors
+.DS_Store
+*.log
+.idea/

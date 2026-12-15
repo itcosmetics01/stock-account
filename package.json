@@ -1,0 +1,35 @@
+{
+  "name": "stock-sales",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "codegen": "npm run build -w @stock-sales/shared && npm run db:generate -w @stock-sales/api",
+    "dev": "npm run codegen && concurrently -k -n shared,api -c blue,green \"npm:dev:shared\" \"npm:dev:api\"",
+    "dev:shared": "npm run dev -w @stock-sales/shared",
+    "dev:api": "npm run dev -w @stock-sales/api",
+    "build": "npm run build -w @stock-sales/shared && npm run build -w @stock-sales/api",
+    "typecheck": "npm run codegen && npm run typecheck --workspaces --if-present",
+    "lint": "npm run codegen && eslint .",
+    "test": "npm run codegen && npm run test --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}
