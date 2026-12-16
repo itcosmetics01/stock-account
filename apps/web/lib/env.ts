@@ -15,6 +15,13 @@ const envSchema = z.object({
    * build, so rebuild after changing it. Defaults to the local API outside production.
    */
   API_URL: z.url({ error: "API_URL must be a URL, like http://localhost:4000" }).optional(),
+  /**
+   * "true" shows TanStack Query Devtools in development. Read in the browser
+   * (components/shared/Providers.tsx), where Next.js inlines NEXT_PUBLIC_ variables. Only checked here.
+   */
+  NEXT_PUBLIC_QUERY_DEVTOOLS: z
+    .enum(["true", "false"], { error: 'NEXT_PUBLIC_QUERY_DEVTOOLS must be "true" or "false"' })
+    .optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -5,7 +5,9 @@
   "description": "Stock & Sales web app: Next.js 16 PWA. UI only: it talks to the API through /api.",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copyScannerWasm.ts",
     "dev": "next dev --port 3000",
+    "prebuild": "node scripts/copyScannerWasm.ts",
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
@@ -18,6 +20,7 @@
     "@stock-sales/shared": "*",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-query-devtools": "^5.108.7",
+    "barcode-detector": "^3.2.6",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.92.0",

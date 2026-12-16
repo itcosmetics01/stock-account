@@ -2,11 +2,14 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { stockCountSchema, type IProductView, type IStockCountInput } from "@stock-sales/shared";
+import { ScanBarcodeIcon } from "lucide-react";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import FormField from "@/components/shared/forms/FormField";
 import ProductPicker from "@/components/shared/forms/fields/ProductPicker";
 import QuantityStepper from "@/components/shared/inputs/QuantityStepper";
+import StocktakeScanner from "@/components/shared/scanner/StocktakeScanner";
 import { SheetBody, SheetFooter } from "@/components/shared/sheets/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
@@ -44,6 +47,7 @@ export default function CountForm({ products, productId, onDone }: ICountFormPro
     selectedProduct && Number.isFinite(counted) ? counted - selectedProduct.stats.inStock : null;
 
   const countMutation = useCountStock();
+  const [isStocktaking, setIsStocktaking] = useState(false);
 
   const onSubmit = (values: IStockCountInput) =>
     countMutation.mutate(values, {
@@ -59,6 +63,16 @@ export default function CountForm({ products, productId, onDone }: ICountFormPro
     >
       <SheetBody>
         <FieldGroup>
+          <div className="flex flex-col gap-2 rounded-xl bg-card p-4">
+            <p className="text-base">
+              Counting a whole shelf? Scan every item and apply all the counts at once.
+            </p>
+            <Button type="button" variant="outline" onClick={() => setIsStocktaking(true)}>
+              <ScanBarcodeIcon aria-hidden data-icon="inline-start" />
+              Scan to count
+            </Button>
+          </div>
+
           <FormField
             control={control}
             name="productId"
@@ -107,6 +121,16 @@ export default function CountForm({ products, productId, onDone }: ICountFormPro
           Save count
         </Button>
       </SheetFooter>
+      {isStocktaking ? (
+        <StocktakeScanner
+          products={products}
+          onClose={() => setIsStocktaking(false)}
+          onApplied={() => {
+            setIsStocktaking(false);
+            onDone();
+          }}
+        />
+      ) : null}
     </form>
   );
 }

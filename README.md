@@ -95,13 +95,14 @@ In `apps/api` (run with `-w apps/api`):
 
 In `apps/web` (run with `-w apps/web`):
 
-| Script                | What it does                                                                   |
-| --------------------- | ------------------------------------------------------------------------------ |
-| `dev`                 | The web app alone on port 3000 (`npm run dev:web` from the root does the same) |
-| `build`               | Production build (`output: "standalone"`). Needs `API_URL`                     |
-| `start`               | Serves the build                                                               |
-| `typecheck`           | Generates Next's route types (`next typegen`), then runs `tsc`                 |
-| `test` / `test:watch` | Vitest unit tests                                                              |
+| Script                 | What it does                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| `dev`                  | The web app alone on port 3000 (`npm run dev:web` from the root does the same) |
+| `build`                | Production build (`output: "standalone"`). Needs `API_URL`                     |
+| (`predev`, `prebuild`) | Run on their own: copy the scanner's `.wasm` into `public/zxing/`              |
+| `start`                | Serves the build                                                               |
+| `typecheck`            | Generates Next's route types (`next typegen`), then runs `tsc`                 |
+| `test` / `test:watch`  | Vitest unit tests                                                              |
 
 ## Environment
 
@@ -123,9 +124,10 @@ Both apps validate their environment with Zod at startup and refuse to start if 
 
 `apps/web/.env`:
 
-| Variable  | Required      | Notes                                                                                                              |
-| --------- | ------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `API_URL` | in production | The API's base URL, without `/api`. Default `http://localhost:4000`. Read at build time, so rebuild after a change |
+| Variable                     | Required      | Notes                                                                                                              |
+| ---------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `API_URL`                    | in production | The API's base URL, without `/api`. Default `http://localhost:4000`. Read at build time, so rebuild after a change |
+| `NEXT_PUBLIC_QUERY_DEVTOOLS` | no            | `true` shows TanStack Query Devtools in development (a button in the bottom-right corner)                          |
 
 ## The API
 
@@ -200,6 +202,14 @@ A mobile-first Next.js app (App Router). It renders the UI and nothing else: all
 - **Forms:** react-hook-form with the shared Zod schemas, so a form accepts exactly what the API does. API field errors come back onto the same fields.
 - **Sheets:** every form is a sheet that any screen can open with `useSheet().openSheet({ kind: "sell", productId })`. It's a bottom drawer on phones and a dialog from 768 px up.
 - **Look:** design tokens are in `app/globals.css`. Dark mode follows the system. The yellow `bg-scan` colour is for the Scan button only.
+
+### Scanning
+
+`<BarcodeScanner onResult onClose />` (`components/shared/scanner/`) opens the back camera full screen. It decodes the middle of the frame about 8 times a second and accepts a code once it has been read twice in a row. If the camera can't be used, it falls back to a photo or a typed number. `<StocktakeScanner>` (Count → Scan to count) keeps the camera on and tallies each scan.
+
+- **Decoder:** the browser's `BarcodeDetector` when it reads every format we need (Chrome on Android), otherwise the `barcode-detector` polyfill. Its `.wasm` is served from `public/zxing/`, which `predev` and `prebuild` copy from `node_modules`, so no CDN is involved.
+- **Code:** the camera, the scan loop and the torch live in `utils/scanner/CameraScanner.ts`, a plain class with no React. `hooks/useCameraScanner.ts` connects it to components. The rules (seen twice, the stocktake cooldown, photo crops) are small functions in `utils/scanner/`, each with tests.
+- **HTTPS:** browsers only give the camera to `https://` pages and to `localhost`. On your computer, <http://localhost:3000> works. To scan with a phone, open the app over HTTPS: a deployed copy, or an HTTPS tunnel to your dev server (for example `cloudflared tunnel --url http://localhost:3000`; Next.js may ask you to add the tunnel's host to `allowedDevOrigins`). Over plain `http://`, the scanner still offers "Take a photo" and "Type the number".
 
 ### Web code layout
 
@@ -280,7 +290,7 @@ apps/web/
 
 - **Costing engine** (`packages/shared`): the spec's Examples A, B and C.
 - **API** (`apps/api/test`): auth, business isolation, validation, undo and restore, staff permissions, the summary checked against the engine, lists and the Excel export.
-- **Web unit tests** (`apps/web`, next to the code): amount parsing, product search and duplicate checks, the API client, and the sign-in redirect guard.
+- **Web unit tests** (`apps/web`, next to the code): amount parsing, product search and duplicate checks, the API client, the sign-in redirect guard, and the scanner's rules (seen twice, cooldown, crops, camera errors).
 
 The API tests need `npm run db:local:test -w apps/api` running. They migrate and wipe that database before each run, and refuse to start if `TEST_DATABASE_URL` is the same as `DATABASE_URL`.
 

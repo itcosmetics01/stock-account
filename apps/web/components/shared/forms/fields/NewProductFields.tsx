@@ -6,6 +6,7 @@ import { useFormContext } from "react-hook-form";
 import type { z } from "zod";
 import FormField from "@/components/shared/forms/FormField";
 import AmountInput from "@/components/shared/inputs/AmountInput";
+import BarcodeInput from "@/components/shared/inputs/BarcodeInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useProducts } from "@/service/products/getProducts";
@@ -60,15 +61,13 @@ export default function NewProductFields({
         label="Barcode"
         description="Optional. Lets you find it by scanning."
         render={({ field, controlProps }) => (
-          <Input
+          <BarcodeInput
             {...controlProps}
             name={field.name}
             ref={field.ref}
             value={field.value ?? ""}
             onChange={field.onChange}
             onBlur={field.onBlur}
-            autoComplete="off"
-            spellCheck={false}
           />
         )}
       />

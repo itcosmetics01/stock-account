@@ -104,7 +104,25 @@ Choices that `BUILD_PROMPT.md` leaves open, each with one line on why.
 - **`eslint-config-next` isn't used:** it doesn't support ESLint 10 yet, so the root flat config adds `@next/eslint-plugin-next` (Core Web Vitals rules), `eslint-plugin-react-hooks` and `@tanstack/eslint-plugin-query` directly.
 - **`next dev` is told not to write `AGENTS.md` (`agentRules: false`, `experimental.agentUpgrade: false`):** it's a generated file for AI coding tools and has no place in the repo.
 - **The API keeps idle connections open for 65 s (`keepAliveTimeout`):** Next's rewrite proxy reuses idle connections for up to 5 s, the same as Node's default server timeout. That race made some proxied requests fail with ECONNRESET, which showed as a 500.
+- **TanStack Query Devtools only show in development, and only with `NEXT_PUBLIC_QUERY_DEVTOOLS=true` in `apps/web/.env`:** their floating button covered header actions and the scanner's close button.
 - **Web unit tests (Vitest) sit next to the code they test, and the screens are checked by hand:** the tests cover the pure logic (amount parsing, product search, duplicate checks, the API client, the sign-in redirect guard), and the README's manual checklist covers the rest.
+
+## Scanner
+
+- **The polyfill's `.wasm` is copied from `node_modules` into `public/zxing/` before `dev` and `build` (`apps/web/scripts/copyScannerWasm.ts`), and is git-ignored:** it always matches the installed `barcode-detector`, and the repo carries no 1 MB binary. It's requested as `/zxing/zxing_reader.wasm?v=<zxing-wasm version>`, so a cached old copy is never paired with newer code.
+- **The native `BarcodeDetector` is used only if it reads all eight formats, otherwise the polyfill:** a detector that can't read one of them (UPC-A, say) would silently miss those products.
+- **The polyfill is loaded with a dynamic `import()` the first time a scanner opens:** phones with a native detector never download it, and the app's first load stays small.
+- **"Seen twice" means two reads in a row of the same value, at most 1 s apart. Frames where nothing was read don't break the streak:** a moving phone often has blurry frames between two good ones, and requiring back-to-back frames would make scanning feel slow.
+- **The live decoder reads the middle 80% × 60% of the frame, scaled down to 960 px at most:** that's a bit larger than the aiming frame, so aiming needn't be exact, and small enough for 8 decodes a second on a phone.
+- **A photo gets crops of 60%, 30%, 85% and 100%, each upright and turned 90°, and a code must be read by two of them:** the spec's three crops plus the whole photo, for a barcode that fills the picture.
+- **The camera logic is a plain class (`utils/scanner/CameraScanner.ts`) that `useCameraScanner` subscribes to with `useSyncExternalStore`:** the stream, the scan loop, the torch and the cancelling of stale runs stay out of React's render cycle, and no effect sets state synchronously (a React Compiler lint rule).
+- **The camera starts again by itself when the page becomes visible:** after allowing the camera in Settings and coming back, scanning just works.
+- **Stocktake counts a code at most once every 1.5 s, timed from its last count rather than its last sighting:** identical items (12 jars with one barcode) can be scanned one after another. An item held in view counts again after 1.5 s, which the beep makes obvious and the − button corrects.
+- **In stocktake, a product brought down to 0 leaves the tally, and only the products in the tally are applied:** an item you don't have can't be scanned, so 0 means "not this one", and products you didn't scan keep their stock.
+- **Closing stocktake with counts that weren't applied needs a second tap ("Tap again to discard"):** the spec rules out `confirm()`, and one stray tap shouldn't lose a shelf of counting.
+- **The beep is unlocked when a scanner opens and is best-effort:** browsers allow sound only after a tap, and iPhones only close to one. If sound stays locked the scan still works, silently, and phones that can vibrate still do.
+- **The product forms' barcode fields have a Scan button too:** the spec only puts scanning in the product picker, but typing 13 digits is slow and error-prone.
+- **The scanner screen is always dark, in light mode too:** a camera picture reads best on black, and yellow stays reserved for the Scan button.
 
 ## Dependencies
 

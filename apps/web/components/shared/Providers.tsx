@@ -8,6 +8,13 @@ import SheetProvider from "@/components/shared/sheets/SheetProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { getQueryClient } from "@/lib/queryClient";
 
+/**
+ * TanStack Query Devtools, in development and only when asked for in apps/web/.env, because its
+ * floating button covers part of the screen (the scanner's close button, for one).
+ */
+const SHOW_QUERY_DEVTOOLS =
+  process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_QUERY_DEVTOOLS === "true";
+
 /** App-wide providers: data cache, bottom sheets and toasts. */
 export default function Providers({ children }: { children: ReactNode }) {
   const queryClient = getQueryClient();
@@ -19,8 +26,7 @@ export default function Providers({ children }: { children: ReactNode }) {
         <SheetHost />
       </SheetProvider>
       <Toaster />
-      {/* Left out of production builds by the package itself. */}
-      <ReactQueryDevtools buttonPosition="top-right" />
+      {SHOW_QUERY_DEVTOOLS ? <ReactQueryDevtools buttonPosition="bottom-right" /> : null}
     </QueryClientProvider>
   );
 }

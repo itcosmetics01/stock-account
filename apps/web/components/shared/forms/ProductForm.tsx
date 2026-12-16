@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import DeleteButton from "@/components/shared/DeleteButton";
 import FormField from "@/components/shared/forms/FormField";
 import AmountInput from "@/components/shared/inputs/AmountInput";
+import BarcodeInput from "@/components/shared/inputs/BarcodeInput";
 import { SheetBody, SheetFooter } from "@/components/shared/sheets/ResponsiveSheet";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
@@ -139,15 +140,13 @@ export default function ProductForm({ me, products, product, barcode, onDone }: 
             label="Barcode"
             description="Optional. Lets you find it by scanning."
             render={({ field, controlProps }) => (
-              <Input
+              <BarcodeInput
                 {...controlProps}
                 name={field.name}
                 ref={field.ref}
                 value={field.value ?? ""}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
-                autoComplete="off"
-                spellCheck={false}
               />
             )}
           />
