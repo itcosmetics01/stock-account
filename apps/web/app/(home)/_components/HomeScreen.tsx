@@ -6,13 +6,14 @@ import ListSkeleton from "@/components/shared/ListSkeleton";
 import QueryError from "@/components/shared/QueryError";
 import { useMe } from "@/service/session/getMe";
 import { useSummary } from "../_actions/getSummary";
+import InstallCard from "./InstallCard";
 import MissingCostNote from "./MissingCostNote";
 import PeriodPicker from "./PeriodPicker";
 import QuickActions from "./QuickActions";
 import ScanButton from "./ScanButton";
 import SummaryCards from "./SummaryCards";
 
-/** Scan, quick actions and the period's figures. */
+/** Scan, quick actions, "Install the app" where the browser offers it, and the period's figures. */
 export default function HomeScreen() {
   const [preset, setPreset] = useState<IPeriodPreset>("this_month");
   const periodLabelId = useId();
@@ -24,6 +25,7 @@ export default function HomeScreen() {
       <h1 className="text-3xl font-bold tracking-tight">{businessName ?? "Home"}</h1>
       <ScanButton />
       <QuickActions />
+      <InstallCard />
 
       <section aria-labelledby={periodLabelId} className="flex flex-col gap-3">
         <h2 id={periodLabelId} className="text-xl font-semibold">

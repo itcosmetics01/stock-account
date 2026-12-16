@@ -11,6 +11,7 @@ import SellForm from "@/components/shared/forms/SellForm";
 import ShipmentForm from "@/components/shared/forms/ShipmentForm";
 import ListSkeleton from "@/components/shared/ListSkeleton";
 import ProductQuickView from "@/components/shared/ProductQuickView";
+import AddToHomeScreenSteps from "@/components/shared/pwa/AddToHomeScreenSteps";
 import QueryError from "@/components/shared/QueryError";
 import ResponsiveSheet, { SheetBody } from "@/components/shared/sheets/ResponsiveSheet";
 import { useSheet } from "@/hooks/useSheet";
@@ -109,6 +110,11 @@ const describeSheet = (sheet: ISheet): ISheetView => {
       };
     case "export":
       return { title: "Download Excel", render: () => <ExportForm /> };
+    case "addToHomeScreen":
+      return {
+        title: "Add to Home Screen",
+        render: (_data, onDone) => <AddToHomeScreenSteps onDone={onDone} />,
+      };
   }
 };
 

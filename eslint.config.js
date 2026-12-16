@@ -80,5 +80,10 @@ export default defineConfig([
     files: ["**/*.js", "**/*.mjs", "**/*.cjs"],
     extends: [tseslint.configs.disableTypeChecked],
   },
+  {
+    // The hand-written service worker: a classic script in the browser's worker scope.
+    files: ["apps/web/public/sw.js"],
+    languageOptions: { globals: globals.serviceworker, sourceType: "script" },
+  },
   prettier,
 ]);

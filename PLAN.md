@@ -50,13 +50,14 @@ Prisma Postgres
 │  │  └─ test/                   Vitest + Supertest against a test database
 │  └─ web/                       Next.js 16 (App Router), shadcn/ui on Base UI, TanStack Query
 │     ├─ proxy.ts                signed-out page requests → /login
-│     ├─ next.config.ts          /api/* rewrite to API_URL, security headers, standalone output
+│     ├─ next.config.ts          /api/* rewrite to API_URL, build id, security headers, standalone
 │     ├─ app/                    one route group per module, see below
 │     ├─ components/ui/          shadcn/ui primitives
 │     ├─ components/shared/      app-wide components: shell, tab bar, sheets, forms, inputs, scanner
 │     ├─ service/<area>/         requests + hooks used by several modules
 │     ├─ hooks/  lib/  utils/    shared hooks; env, query client and keys, types; plain helpers
-│     └─ public/                 static files (icons, scanner wasm, service worker)
+│     ├─ public/                 sw.js, offline.html, icons/ (and zxing/, copied at dev and build)
+│     └─ scripts/                copyScannerWasm.ts, generateIcons.ts
 ├─ packages/
 │  └─ shared/src/
 │     ├─ enums.ts  money.ts  dates.ts  costing.ts

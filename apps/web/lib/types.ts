@@ -25,7 +25,9 @@ export type ISheet =
   | { kind: "productQuickView"; product: IProductView }
   | { kind: "shipment"; shipment?: IShipmentView }
   | { kind: "expense"; expense?: IExpenseView }
-  | { kind: "export" };
+  | { kind: "export" }
+  /** Safari on iPhone and iPad: how to add the app to the Home Screen. */
+  | { kind: "addToHomeScreen" };
 
 export type ISheetKind = ISheet["kind"];
 

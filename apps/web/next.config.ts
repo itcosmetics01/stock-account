@@ -5,6 +5,15 @@ import { env } from "./lib/env.ts";
 /** Turbopack and output tracing must see the whole monorepo (packages/shared, hoisted node_modules). */
 const MONOREPO_ROOT = path.join(import.meta.dirname, "../..");
 
+/**
+ * This build's id (lib/buildId.ts). The service worker is registered as /sw.js?v=<id> and names its
+ * caches after it, and /version.json reports it, so pages left open learn about a deploy.
+ * BUILD_ID sets it; otherwise each build makes one. It goes into process.env because Next.js
+ * inlines NEXT_PUBLIC_ variables from there, and because its build workers load this file again:
+ * they inherit the variable, so the whole build agrees on one id.
+ */
+const BUILD_ID = (process.env.NEXT_PUBLIC_BUILD_ID ??= env.BUILD_ID ?? Date.now().toString(36));
+
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -19,6 +28,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: MONOREPO_ROOT },
   typedRoutes: true,
   poweredByHeader: false,
+  // Next.js's own build id matches ours, so .next/BUILD_ID names the service worker version too.
+  generateBuildId: () => BUILD_ID,
   // `next dev` would otherwise write an AGENTS.md with instructions for AI coding tools.
   agentRules: false,
   experimental: { agentUpgrade: false },
@@ -32,8 +43,18 @@ const nextConfig: NextConfig = {
   },
 
   headers() {
-    // The API sets its own headers (helmet), so leave /api/* alone.
-    return Promise.resolve([{ source: "/((?!api/).*)", headers: SECURITY_HEADERS }]);
+    return Promise.resolve([
+      // The API sets its own headers (helmet), so leave /api/* alone.
+      { source: "/((?!api/).*)", headers: SECURITY_HEADERS },
+      {
+        // The service worker: always fetched fresh, and only allowed to talk to this origin.
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
+      },
+    ]);
   },
 };
 

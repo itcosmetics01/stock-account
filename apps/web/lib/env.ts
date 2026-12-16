@@ -1,6 +1,7 @@
 /**
  * The web app's environment, validated with Zod when Next.js loads its config (`next dev`,
- * `next build`, `next start`). Server-side only: nothing here reaches the browser.
+ * `next build`, `next start`). Server-side only: nothing here reaches the browser, except the
+ * build id, which next.config.ts hands on as NEXT_PUBLIC_BUILD_ID.
  *
  * Imported by next.config.ts, which Node loads natively, so keep this file to plain TypeScript.
  */
@@ -22,6 +23,18 @@ const envSchema = z.object({
   NEXT_PUBLIC_QUERY_DEVTOOLS: z
     .enum(["true", "false"], { error: 'NEXT_PUBLIC_QUERY_DEVTOOLS must be "true" or "false"' })
     .optional(),
+  /**
+   * Names the build, like a commit SHA. The service worker is registered as /sw.js?v=<BUILD_ID>
+   * and names its caches after it. Optional: by default every build gets a new id. Set it per
+   * build (on the build command), not in .env: the same id twice hides the new version.
+   */
+  BUILD_ID: z
+    .string()
+    .regex(/^[\w.-]{1,64}$/, {
+      error:
+        "BUILD_ID must be 1 to 64 letters, digits, dots, dashes or underscores, like a commit SHA",
+    })
+    .optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -30,7 +43,7 @@ if (!parsed.success) {
   throw new Error(`Invalid environment variables:\n${z.prettifyError(parsed.error)}`);
 }
 
-const { NODE_ENV, API_URL } = parsed.data;
+const { NODE_ENV, API_URL, BUILD_ID } = parsed.data;
 
 /**
  * `next build` compiles the rewrite to API_URL into the build, so a production build must name it.
@@ -48,4 +61,6 @@ export const env = {
   NODE_ENV,
   /** No trailing slash, so `${env.API_URL}/api/...` is always well formed. */
   API_URL: (API_URL ?? DEV_API_URL).replace(/\/+$/, ""),
+  /** Set only when the build was given one. next.config.ts makes one otherwise. */
+  BUILD_ID,
 };

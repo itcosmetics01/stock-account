@@ -1,6 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk } from "next/font/google";
 import Providers from "@/components/shared/Providers";
+import {
+  APP_DESCRIPTION,
+  APP_NAME,
+  APP_SHORT_NAME,
+  THEME_COLOR_DARK,
+  THEME_COLOR_LIGHT,
+} from "@/lib/appMetadata";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -10,11 +17,13 @@ const hankenGrotesk = Hanken_Grotesk({
   display: "swap",
 });
 
+/** The manifest (app/manifest.ts) and the icons (app/icon.svg, app/apple-icon.png) are added by file. */
 export const metadata: Metadata = {
-  title: { default: "Stock & Sales", template: "%s · Stock & Sales" },
-  description: "Stock, sales and profit for a small Italy → Bangladesh reseller.",
-  applicationName: "Stock & Sales",
-  appleWebApp: { capable: true, title: "Stock", statusBarStyle: "default" },
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+  description: APP_DESCRIPTION,
+  applicationName: APP_NAME,
+  // Added to an iPhone's Home Screen, the app opens full screen with a light status bar.
+  appleWebApp: { capable: true, title: APP_SHORT_NAME, statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 
@@ -23,8 +32,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#1a1a19" },
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR_LIGHT },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR_DARK },
   ],
 };
 

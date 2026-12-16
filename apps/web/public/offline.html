@@ -1,0 +1,124 @@
+<!doctype html>
+<!--
+  Shown by the service worker (public/sw.js) instead of a page when there is no connection.
+  Self-contained: no app code, styles or fonts, which may not be cached. The colours are the app's
+  (app/globals.css), the name is APP_NAME (lib/appMetadata.ts): keep them in step by hand.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1a19" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>Offline · Stock &amp; Sales</title>
+    <style>
+      :root {
+        --background: #ffffff;
+        --foreground: #111110;
+        --muted-foreground: #585854;
+        --primary: #111110;
+        --primary-foreground: #ffffff;
+        --ring: #111110;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --background: #1a1a19;
+          --foreground: #f2f2ef;
+          --muted-foreground: #a9a9a3;
+          --primary: #f2f2ef;
+          --primary-foreground: #111110;
+          --ring: #f2f2ef;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem
+          max(1.5rem, env(safe-area-inset-bottom));
+        background: var(--background);
+        color: var(--foreground);
+        font:
+          17px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        max-width: 24rem;
+        text-align: center;
+      }
+      svg {
+        width: 3rem;
+        height: 3rem;
+        color: var(--muted-foreground);
+      }
+      h1 {
+        margin: 1rem 0 0.5rem;
+        font-size: 1.5rem;
+        line-height: 1.25;
+        text-wrap: balance;
+      }
+      p {
+        margin: 0 0 1.5rem;
+        color: var(--muted-foreground);
+      }
+      button {
+        min-height: 3rem;
+        padding: 0 1.5rem;
+        border: 0;
+        border-radius: 0.75rem;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- Lucide "wifi-off" -->
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M12 20h.01" />
+        <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+        <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />
+        <path d="M19 12.859a10 10 0 0 0-2.007-1.523" />
+        <path d="M2 8.82a15 15 0 0 1 4.177-2.643" />
+        <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
+        <path d="m2 2 20 20" />
+      </svg>
+      <h1>You're offline: your data will load when you reconnect</h1>
+      <p>This page reloads by itself when the connection is back.</p>
+      <button type="button" id="retry">Try again</button>
+    </main>
+    <script>
+      document.getElementById("retry").addEventListener("click", () => location.reload());
+      window.addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>

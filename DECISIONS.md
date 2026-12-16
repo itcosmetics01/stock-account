@@ -105,7 +105,7 @@ Choices that `BUILD_PROMPT.md` leaves open, each with one line on why.
 - **`next dev` is told not to write `AGENTS.md` (`agentRules: false`, `experimental.agentUpgrade: false`):** it's a generated file for AI coding tools and has no place in the repo.
 - **The API keeps idle connections open for 65 s (`keepAliveTimeout`):** Next's rewrite proxy reuses idle connections for up to 5 s, the same as Node's default server timeout. That race made some proxied requests fail with ECONNRESET, which showed as a 500.
 - **TanStack Query Devtools only show in development, and only with `NEXT_PUBLIC_QUERY_DEVTOOLS=true` in `apps/web/.env`:** their floating button covered header actions and the scanner's close button.
-- **Web unit tests (Vitest) sit next to the code they test, and the screens are checked by hand:** the tests cover the pure logic (amount parsing, product search, duplicate checks, the API client, the sign-in redirect guard), and the README's manual checklist covers the rest.
+- **Web unit tests (Vitest) sit next to the code they test, and the screens are checked by hand:** the tests cover the pure logic (amount parsing, product search, duplicate checks, the API client, the sign-in redirect guard, the scanner's rules, the install prompt, iPhone detection), and the README's manual checklist covers the rest.
 
 ## Scanner
 
@@ -123,6 +123,25 @@ Choices that `BUILD_PROMPT.md` leaves open, each with one line on why.
 - **The beep is unlocked when a scanner opens and is best-effort:** browsers allow sound only after a tap, and iPhones only close to one. If sound stays locked the scan still works, silently, and phones that can vibrate still do.
 - **The product forms' barcode fields have a Scan button too:** the spec only puts scanning in the product picker, but typing 13 digits is slow and error-prone.
 - **The scanner screen is always dark, in light mode too:** a camera picture reads best on black, and yellow stays reserved for the Scan button.
+
+## PWA
+
+- **The service worker is registered as `/sw.js?v=<build id>` and reads its version from its own URL, instead of a version constant bumped by hand:** every build gets a new worker and fresh caches without anyone remembering to bump anything, and `public/sw.js` stays a plain hand-written file with no build step. The id is `BUILD_ID` when the build command sets it, otherwise one is made per build in `next.config.ts`, which also makes it Next's build id.
+- **The generated id is put in `process.env` (`NEXT_PUBLIC_BUILD_ID`) rather than the `env` config option:** Next inlines `NEXT_PUBLIC_` variables from there (`env` is marked legacy), and its build workers load the config again and inherit the variable, so one build can't end up with two ids.
+- **One cache per build (`stock-sales-<build id>`), deleted when the next build's worker takes over. Static files are cache-first, and only complete 200 answers from this origin are kept:** `/_next/static` URLs change with their content, and files with fixed names (icons, the manifest, the offline page) can't outlive their build.
+- **Page loads are network-first, no page is ever cached, and the only fallback is `offline.html`:** every screen needs live data from `/api`, which is never cached, so a cached screen could only show errors. The offline page says so and reloads by itself when the connection comes back. Navigation preload is on, so going through the worker costs no time.
+- **`offline.html` is self-contained (inline styles, system fonts, the app's colours copied in):** anything it linked to might not be cached.
+- **A new worker waits until the page sends `SKIP_WAITING`. A page that is already the new build hands over at once and shows nothing. Only a page of an older build shows "New version available, Reload":** pages come from the network, so the first page load after a deploy is already current, and a prompt there would reload into the same version. The prompt is for a screen left open across a deploy.
+- **Open pages ask `/version.json` which build the server runs when they return to the foreground (at most once a minute) and every 30 minutes, then install that build's worker:** the browser's own update check re-fetches the old script URL, which can't show a new build because the URL changes with the build. If another tab already put the new worker in charge, the older page offers the reload all the same.
+- **After Reload, if the new worker hasn't taken over within 3 s, the page reloads anyway:** the button always does something, and the reloaded page finishes the hand-over.
+- **`/sw.js` is served with `Cache-Control: no-cache, no-store, must-revalidate` and `Content-Security-Policy: default-src 'self'`, and registered with `updateViaCache: "none"`:** that follows the Next.js PWA guide. The browser always fetches the worker fresh, and the worker can only talk to this origin.
+- **In development the app unregisters any service worker on its origin and deletes its caches:** a production build tried on the same port would otherwise keep serving its old files to `next dev`.
+- **`beforeinstallprompt` is caught by a module that `Providers` imports, so it listens before React renders, and the app calls `preventDefault()`:** the event fires once per page load, possibly on the sign-in page and before hydration. The app shows its own Install app button instead of the browser's banner.
+- **Chrome, Edge and Samsung Internet get an "Install the app" card on Home and an Install app row on More. The card's "Not now" is remembered on the device (localStorage):** the card is easy to find and easy to dismiss for good, and the More row stays until the app is installed.
+- **On iPhone and iPad, the Add to Home Screen steps open by themselves once, on the first signed-in screen, and again from More → Install app. They show only in Safari, not in Chrome, Firefox or in-app browsers on iOS. iPads are recognised by their Mac user agent plus a touch screen:** the spec asks for iOS Safari. Other iOS browsers have their own menus, and in-app browsers can't add to the Home Screen.
+- **The icons are drawn by `apps/web/scripts/generateIcons.ts` (a small PNG encoder on `node:zlib`, no image library) and committed:** they're tiny, and the build doesn't depend on an image tool. The maskable icon keeps the bars well inside Android's 80% safe zone.
+- **The 180 px Apple icon and the SVG favicon use Next's `app/apple-icon.png` and `app/icon.svg` file conventions. The manifest has `id: "/"` and white theme and background colours:** a manifest can only have one theme colour, and the per-scheme `<meta name="theme-color">` tags already handle dark mode.
+- **The app's name, description and theme colours are constants in `lib/appMetadata.ts`, shared by the layout's metadata and the manifest:** `offline.html` can't import them, so it repeats them, and both files say so.
 
 ## Dependencies
 

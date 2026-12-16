@@ -100,9 +100,10 @@ In `apps/web` (run with `-w apps/web`):
 | `dev`                  | The web app alone on port 3000 (`npm run dev:web` from the root does the same) |
 | `build`                | Production build (`output: "standalone"`). Needs `API_URL`                     |
 | (`predev`, `prebuild`) | Run on their own: copy the scanner's `.wasm` into `public/zxing/`              |
-| `start`                | Serves the build                                                               |
+| `start`                | Serves the build. Only a production build has the service worker               |
 | `typecheck`            | Generates Next's route types (`next typegen`), then runs `tsc`                 |
 | `test` / `test:watch`  | Vitest unit tests                                                              |
+| `icons`                | Redraws the app icons (`scripts/generateIcons.ts`). Commit what it writes      |
 
 ## Environment
 
@@ -128,6 +129,7 @@ Both apps validate their environment with Zod at startup and refuse to start if 
 | ---------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `API_URL`                    | in production | The API's base URL, without `/api`. Default `http://localhost:4000`. Read at build time, so rebuild after a change |
 | `NEXT_PUBLIC_QUERY_DEVTOOLS` | no            | `true` shows TanStack Query Devtools in development (a button in the bottom-right corner)                          |
+| `BUILD_ID`                   | no            | Names a build, like a commit SHA. Set it on the build command, never in `.env`. Default: a new id for every build  |
 
 ## The API
 
@@ -202,6 +204,7 @@ A mobile-first Next.js app (App Router). It renders the UI and nothing else: all
 - **Forms:** react-hook-form with the shared Zod schemas, so a form accepts exactly what the API does. API field errors come back onto the same fields.
 - **Sheets:** every form is a sheet that any screen can open with `useSheet().openSheet({ kind: "sell", productId })`. It's a bottom drawer on phones and a dialog from 768 px up.
 - **Look:** design tokens are in `app/globals.css`. Dark mode follows the system. The yellow `bg-scan` colour is for the Scan button only.
+- **App:** it installs to a phone's home screen, shows an offline page without a connection, and offers a reload after a deploy. See [Install, offline and updates](#install-offline-and-updates).
 
 ### Scanning
 
@@ -211,6 +214,15 @@ A mobile-first Next.js app (App Router). It renders the UI and nothing else: all
 - **Code:** the camera, the scan loop and the torch live in `utils/scanner/CameraScanner.ts`, a plain class with no React. `hooks/useCameraScanner.ts` connects it to components. The rules (seen twice, the stocktake cooldown, photo crops) are small functions in `utils/scanner/`, each with tests.
 - **HTTPS:** browsers only give the camera to `https://` pages and to `localhost`. On your computer, <http://localhost:3000> works. To scan with a phone, open the app over HTTPS: a deployed copy, or an HTTPS tunnel to your dev server (for example `cloudflared tunnel --url http://localhost:3000`; Next.js may ask you to add the tunnel's host to `allowedDevOrigins`). Over plain `http://`, the scanner still offers "Take a photo" and "Type the number".
 
+### Install, offline and updates
+
+- **Manifest and icons:** `app/manifest.ts` (served at `/manifest.webmanifest`), `public/icons/` (192, 512 and a 512 maskable icon), `app/apple-icon.png` (180 px, iPhone home screen) and `app/icon.svg` (the tab's icon). They're all drawn by `scripts/generateIcons.ts`: change the design there, run `npm run icons -w apps/web` and commit the files.
+- **Service worker:** `public/sw.js`, hand-written, registered in production builds only as `/sw.js?v=<build id>`. Static files (`/_next/static`, fonts, icons, the scanner's `.wasm`) come from its cache first. Pages come from the network, and without one, `public/offline.html` says "You're offline: your data will load when you reconnect" and reloads by itself when the connection is back. `/api/*` is never cached. Each build has its own cache, and the old one is deleted when the new worker takes over.
+- **Updates:** after a deploy, the next page load is already the new version and quietly switches to the new worker. A screen left open (an app in the background, a tab) checks `/version.json` when it comes back to the foreground and shows "New version available" with a Reload button.
+- **Installing:** Chrome, Edge and Samsung Internet show "Install the app" on Home (with "Not now") and Install app on More. Safari on iPhone and iPad has no install button, so the Add to Home Screen steps open once by themselves and stay under More → Install app.
+- **Code:** `components/shared/pwa/` (registration and update toast, the iPhone steps), `utils/pwa/` (starting the worker, the install prompt, iPhone detection), `hooks/useInstallApp.ts` (one `install()` for both ways).
+- **Trying it on your computer:** `npm run dev` has no service worker (it even removes one left behind by a production build). Build and serve instead, with the dev API running: `API_URL=http://localhost:4000 npm run build -w apps/web`, then `npm run start -w apps/web -- -p 3100`. Open <http://localhost:3100>. (Next.js warns that `next start` doesn't go with `output: "standalone"`. That's fine for trying a build: a deployment runs the standalone server instead.) Chrome's DevTools → Application shows the manifest, the worker and its cache, and Network → Offline shows the offline page. Installing on a phone needs HTTPS, as the camera does (see Scanning).
+
 ### Web code layout
 
 The app is split into modules, one per area, using Next.js route groups. A module owns its routes and its private `_actions`, `_components` and `_config`. Code moves to the shared folders only once a second module needs it, and ESLint stops modules from importing each other's private folders.
@@ -218,9 +230,11 @@ The app is split into modules, one per area, using Next.js route groups. A modul
 ```
 apps/web/
   proxy.ts                    signed-out page requests → /login (route protection only)
-  next.config.ts              /api/* rewrite to API_URL, security headers, standalone output
+  next.config.ts              /api/* rewrite to API_URL, build id, security headers, standalone output
   app/
     layout.tsx, globals.css   font, metadata, providers; design tokens
+    manifest.ts               the web app manifest; icon.svg and apple-icon.png sit beside it
+    version.json/route.ts     the build this server runs (screens left open check it)
     (auth)/login/             sign-in (no tab bar)
     (home)/                   Home: Scan, quick actions, summary cards
     (stock)/stock/[id]/       Stock list and product detail
@@ -231,11 +245,13 @@ apps/web/
       _config/                the module's constants (filters, links)
   components/
     ui/                       shadcn/ui primitives (Base UI), no app logic
-    shared/                   used by several modules: AppShell, TabBar, sheets/, forms/, inputs/, scanner/
+    shared/                   used by several modules: AppShell, TabBar, sheets/, forms/, inputs/, scanner/, pwa/
   service/<area>/             requests and hooks used by several modules: createSale.ts → useCreateSale()
-  hooks/                      useSheet, useIsOwner, useMediaQuery, useDebouncedValue
-  lib/                        env, queryClient, queryKeys, shared types (ISheet…), small helpers
-  utils/                      apiClient, amount parsing, form errors, product search, file download, Undo toast
+  hooks/                      useSheet, useIsOwner, useMediaQuery, useDebouncedValue, useCameraScanner, useInstallApp
+  lib/                        env, queryClient, queryKeys, shared types (ISheet…), app name and colours, small helpers
+  utils/                      apiClient, amount parsing, form errors, product search, file download, Undo toast, scanner/, pwa/
+  public/                     sw.js, offline.html, icons/ (zxing/ is copied in by predev and prebuild)
+  scripts/                    copyScannerWasm.ts, generateIcons.ts
 ```
 
 ### Adding a screen
@@ -290,7 +306,7 @@ apps/web/
 
 - **Costing engine** (`packages/shared`): the spec's Examples A, B and C.
 - **API** (`apps/api/test`): auth, business isolation, validation, undo and restore, staff permissions, the summary checked against the engine, lists and the Excel export.
-- **Web unit tests** (`apps/web`, next to the code): amount parsing, product search and duplicate checks, the API client, the sign-in redirect guard, and the scanner's rules (seen twice, cooldown, crops, camera errors).
+- **Web unit tests** (`apps/web`, next to the code): amount parsing, product search and duplicate checks, the API client, the sign-in redirect guard, the scanner's rules (seen twice, cooldown, crops, camera errors), the install prompt and iPhone detection.
 
 The API tests need `npm run db:local:test -w apps/api` running. They migrate and wipe that database before each run, and refuse to start if `TEST_DATABASE_URL` is the same as `DATABASE_URL`.
 
@@ -298,7 +314,9 @@ The API tests need `npm run db:local:test -w apps/api` running. They migrate and
 
 Before a release, on a real iPhone and a real Android phone, with the app served over HTTPS:
 
-- [ ] Install the app to the home screen.
+- [ ] Install the app to the home screen: Install app on Android, Share → Add to Home Screen on iPhone. It opens full screen with the yellow icon.
+- [ ] Turn on airplane mode and open the app: the offline page shows. Turn it off: the app loads by itself.
+- [ ] Deploy a new version while the app is open in the background, then switch back to it: "New version available" shows, and Reload loads it.
 - [ ] Scan a real product's barcode.
 - [ ] Add stock.
 - [ ] Sell.
@@ -313,6 +331,8 @@ Before a release, on a real iPhone and a real Android phone, with the app served
 - **`prisma dev --detach` fails with "Port … is not available".** Run it in the foreground, as the scripts do.
 - **npm warns that install scripts for `prisma`, `@prisma/engines` or `esbuild` weren't run.** That's safe to ignore: everything works without them.
 - **The web app says "Can't reach the server".** The API isn't running, or `API_URL` in `apps/web/.env` points somewhere else. Restart `npm run dev` after changing it.
+- **A production build on your computer shows old files.** Each build has its own service worker and cache, so build again rather than restarting. To start clean: DevTools → Application → Service workers → Unregister, and Storage → Clear site data. `npm run dev` removes the worker by itself.
+- **No "Install app" anywhere.** Browsers offer installing only over HTTPS (or on `localhost`), and not once the app is installed. On an iPhone, use Safari: the steps are under More → Install app.
 - **Signing in works but every page sends you back to `/login`.** The browser didn't keep the session cookie. With `NODE_ENV=production` the cookie is `Secure`, so the site must be served over HTTPS (or set `COOKIE_SECURE=false` to try a production build on plain `http://`).
 
 ## Ideas for later

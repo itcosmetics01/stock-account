@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
+import AddToHomeScreenHint from "@/components/shared/pwa/AddToHomeScreenHint";
 import TabBar from "@/components/shared/TabBar";
 
-/** The frame of every signed-in screen: a skip link, the page and the bottom tab bar. */
+/**
+ * The frame of every signed-in screen: a skip link, the page and the bottom tab bar. On an iPhone,
+ * it also opens the Add to Home Screen steps once.
+ */
 export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
@@ -19,6 +23,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <TabBar />
+      <AddToHomeScreenHint />
     </>
   );
 }
