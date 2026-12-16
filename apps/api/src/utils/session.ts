@@ -1,4 +1,5 @@
 import type { CookieOptions, Response } from "express";
+import { SESSION_COOKIE_NAME } from "@stock-sales/shared";
 import { jwtVerify, SignJWT } from "jose";
 import { env } from "../config/env.js";
 
@@ -6,7 +7,7 @@ import { env } from "../config/env.js";
  * Sessions: an HS256 JWT holding the user id, in an httpOnly cookie.
  * They last 30 days and slide forward: `requireAuth` re-issues the cookie once a day of use.
  */
-export const SESSION_COOKIE_NAME = "ss_session";
+export { SESSION_COOKIE_NAME };
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 export const SESSION_REFRESH_AFTER_SECONDS = 60 * 60 * 24;
 

@@ -27,3 +27,4 @@ export const updateUserSchema = z
 export type ICreateUserInput = z.infer<typeof createUserSchema>;
 export type ICreateUserFormValues = z.input<typeof createUserSchema>;
 export type IUpdateUserInput = z.infer<typeof updateUserSchema>;
+export type IUpdateUserFormValues = z.input<typeof updateUserSchema>;

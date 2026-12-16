@@ -56,4 +56,5 @@ export const expenseListQuerySchema = z
 export type ICreateExpenseInput = z.infer<typeof createExpenseSchema>;
 export type ICreateExpenseFormValues = z.input<typeof createExpenseSchema>;
 export type IUpdateExpenseInput = z.infer<typeof updateExpenseSchema>;
+export type IUpdateExpenseFormValues = z.input<typeof updateExpenseSchema>;
 export type IExpenseListQuery = z.infer<typeof expenseListQuerySchema>;

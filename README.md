@@ -2,11 +2,11 @@
 
 Stock, sales and profit tracking for a reseller who buys in Italy (in euros) and sells in Bangladesh (in taka).
 
-| Path              | What it is                                                                          |
-| ----------------- | ----------------------------------------------------------------------------------- |
-| `apps/api`        | Express 5 REST API with Prisma 7 on PostgreSQL                                      |
-| `packages/shared` | Zod schemas, response types, the costing engine, money and date helpers (API + web) |
-| `apps/web`        | Next.js 16 PWA. **Not built yet:** it's the next phase                              |
+| Path              | What it is                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `apps/web`        | Next.js 16 web app for phones and desktop: shadcn/ui on Base UI, Tailwind 4, TanStack Query |
+| `apps/api`        | Express 5 REST API with Prisma 7 on PostgreSQL                                              |
+| `packages/shared` | Zod schemas, response types, the costing engine, money and date helpers (API + web)         |
 
 `PLAN.md` covers the architecture and phases, and `DECISIONS.md` lists the choices the spec left open.
 
@@ -20,6 +20,7 @@ Stock, sales and profit tracking for a reseller who buys in Italy (in euros) and
 ```sh
 npm install
 cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
 openssl rand -base64 48        # paste the output into JWT_SECRET in apps/api/.env
 ```
 
@@ -49,7 +50,13 @@ SEED_DEMO=1 npm run db:seed -w apps/api
 npm run dev
 ```
 
-This builds `packages/shared` and the Prisma client, then serves the API on <http://localhost:4000>. Saving a file in the API or in `packages/shared` rebuilds and restarts it. Check it with `curl http://localhost:4000/api/health`.
+This builds `packages/shared` and the Prisma client, then runs three processes together:
+
+- `shared`: rebuilds `packages/shared` when you save a file in it.
+- `api`: the API on <http://localhost:4000>, restarted when you save. Check it with `curl http://localhost:4000/api/health`.
+- `web`: the web app on <http://localhost:3000>. Open it and sign in.
+
+The browser only ever talks to the web app. Next.js forwards `/api/*` to the API, so the session cookie stays on one origin.
 
 To try the API from a terminal, sign in with a cookie jar:
 
@@ -64,14 +71,14 @@ curl -b jar.txt 'http://localhost:4000/api/summary?preset=all_time'
 
 Run these from the repo root:
 
-| Script                            | What it does                                                   |
-| --------------------------------- | -------------------------------------------------------------- |
-| `npm run dev`                     | Watches `packages/shared` and runs the API with reload         |
-| `npm run build`                   | Builds `packages/shared` and the API into `dist/`              |
-| `npm run typecheck`               | Type-checks every workspace                                    |
-| `npm run lint`                    | ESLint with type-aware rules                                   |
-| `npm test`                        | Engine tests, then API tests (needs the test database running) |
-| `npm run format` / `format:check` | Prettier                                                       |
+| Script                            | What it does                                                              |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| `npm run dev`                     | Watches `packages/shared`, and runs the API and the web app with reload   |
+| `npm run build`                   | Builds `packages/shared`, the API and the web app                         |
+| `npm run typecheck`               | Type-checks every workspace                                               |
+| `npm run lint`                    | ESLint (type-aware rules, React hooks, Next.js and TanStack Query rules)  |
+| `npm test`                        | Engine tests, API tests (needs the test database running), web unit tests |
+| `npm run format` / `format:check` | Prettier                                                                  |
 
 In `apps/api` (run with `-w apps/api`):
 
@@ -86,9 +93,21 @@ In `apps/api` (run with `-w apps/api`):
 | `user:create`               | Creates a user: `--email --name` and `--business "Name"` or `--business-id <id>`, optional `--role OWNER\|STAFF` |
 | `start`                     | Runs the built API (`node dist/server.js`)                                                                       |
 
+In `apps/web` (run with `-w apps/web`):
+
+| Script                | What it does                                                                   |
+| --------------------- | ------------------------------------------------------------------------------ |
+| `dev`                 | The web app alone on port 3000 (`npm run dev:web` from the root does the same) |
+| `build`               | Production build (`output: "standalone"`). Needs `API_URL`                     |
+| `start`               | Serves the build                                                               |
+| `typecheck`           | Generates Next's route types (`next typegen`), then runs `tsc`                 |
+| `test` / `test:watch` | Vitest unit tests                                                              |
+
 ## Environment
 
-`apps/api/.env` is validated at startup, and the API refuses to start if something is wrong.
+Both apps validate their environment with Zod at startup and refuse to start if something is wrong.
+
+`apps/api/.env`:
 
 | Variable              | Required  | Notes                                                                   |
 | --------------------- | --------- | ----------------------------------------------------------------------- |
@@ -101,6 +120,12 @@ In `apps/api` (run with `-w apps/api`):
 | `COOKIE_SECURE`       | no        | Defaults to `true` in production and `false` elsewhere                  |
 | `SHADOW_DATABASE_URL` | no        | Used by `db:migrate`                                                    |
 | `TEST_DATABASE_URL`   | for tests | Wiped by every test run. Never point it at real data                    |
+
+`apps/web/.env`:
+
+| Variable  | Required      | Notes                                                                                                              |
+| --------- | ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `API_URL` | in production | The API's base URL, without `/api`. Default `http://localhost:4000`. Read at build time, so rebuild after a change |
 
 ## The API
 
@@ -136,7 +161,7 @@ Everything is under `/api` and speaks JSON. Sign-in sets an `httpOnly` cookie, `
 
 The request schemas in `packages/shared/src/schemas` are the exact contract for every body and query.
 
-## Code layout
+### API code layout
 
 ```
 apps/api/src/
@@ -166,11 +191,110 @@ apps/api/src/
 5. Return views from the mapper, never raw Prisma rows.
 6. Add a test in `apps/api/test`. `signIn()` gives you a signed-in owner of a fresh business.
 
+## The web app
+
+A mobile-first Next.js app (App Router). It renders the UI and nothing else: all data comes from the API through `/api`.
+
+- **Signed-out visitors** are sent to `/login` by `proxy.ts`, which only checks that the session cookie exists. The API checks the session itself on every request, and a 401 sends the app back to `/login`.
+- **Data:** TanStack Query. Reads are `useX()` hooks, and writes are `useMutation` hooks whose `meta.invalidates` lists the query keys they change. The query client then shows the API's message as a toast, shows errors, and refreshes those queries. No form repeats that code.
+- **Forms:** react-hook-form with the shared Zod schemas, so a form accepts exactly what the API does. API field errors come back onto the same fields.
+- **Sheets:** every form is a sheet that any screen can open with `useSheet().openSheet({ kind: "sell", productId })`. It's a bottom drawer on phones and a dialog from 768 px up.
+- **Look:** design tokens are in `app/globals.css`. Dark mode follows the system. The yellow `bg-scan` colour is for the Scan button only.
+
+### Web code layout
+
+The app is split into modules, one per area, using Next.js route groups. A module owns its routes and its private `_actions`, `_components` and `_config`. Code moves to the shared folders only once a second module needs it, and ESLint stops modules from importing each other's private folders.
+
+```
+apps/web/
+  proxy.ts                    signed-out page requests → /login (route protection only)
+  next.config.ts              /api/* rewrite to API_URL, security headers, standalone output
+  app/
+    layout.tsx, globals.css   font, metadata, providers; design tokens
+    (auth)/login/             sign-in (no tab bar)
+    (home)/                   Home: Scan, quick actions, summary cards
+    (stock)/stock/[id]/       Stock list and product detail
+    (sales)/sales/            sales with filters and one-tap Paid
+    (purchases)/  (shipments)/  (expenses)/  (more)/  (settings)/
+      _actions/               the module's own requests and hooks: getSales.ts → getSales(), useSales()
+      _components/            the module's own components
+      _config/                the module's constants (filters, links)
+  components/
+    ui/                       shadcn/ui primitives (Base UI), no app logic
+    shared/                   used by several modules: AppShell, TabBar, sheets/, forms/, inputs/, scanner/
+  service/<area>/             requests and hooks used by several modules: createSale.ts → useCreateSale()
+  hooks/                      useSheet, useIsOwner, useMediaQuery, useDebouncedValue
+  lib/                        env, queryClient, queryKeys, shared types (ISheet…), small helpers
+  utils/                      apiClient, amount parsing, form errors, product search, file download, Undo toast
+```
+
+### Adding a screen
+
+1. Create the module: `app/(reports)/layout.tsx` wrapping its pages in `<AppShell>`, and `app/(reports)/reports/page.tsx`.
+2. Put the page's content in `app/(reports)/_components/ReportsScreen.tsx`.
+3. Add its data hooks to `app/(reports)/_actions/`, and their keys to `lib/queryKeys.ts`. Here is a read, from `app/(expenses)/_actions/getExpenses.ts`:
+
+   ```ts
+   export const getExpenses = (cursor: string | undefined, signal?: AbortSignal) =>
+     apiClient.get<IExpenseView[], ICursorMeta>("/expenses", {
+       query: { cursor, limit: 30 },
+       signal,
+     });
+
+   export const useExpenses = () =>
+     useInfiniteQuery({
+       queryKey: QUERY_KEYS.expenses.list({}),
+       queryFn: ({ pageParam, signal }) => getExpenses(pageParam, signal),
+       initialPageParam: undefined as string | undefined,
+       getNextPageParam: (lastPage) => lastPage.meta?.nextCursor ?? undefined,
+     });
+   ```
+
+4. Link it from the tab bar (`components/shared/TabBar.tsx`) or from More (`app/(more)/_config/moreLinks.ts`).
+5. If the new path is under More, add it to the More tab's `matches` so the tab stays highlighted.
+
+### Adding a write or a form
+
+- **A write** gets a file in `service/<area>/` when several modules use it, or in the module's `_actions/` otherwise. List every query it changes, and the toast and refresh happen on their own:
+
+  ```ts
+  export const createSale = (input: ICreateSaleFormValues) =>
+    apiClient.post<ISaleView>("/sales", input);
+
+  export const useCreateSale = () =>
+    useMutation({
+      mutationFn: createSale,
+      meta: {
+        invalidates: [QUERY_KEYS.sales.all, QUERY_KEYS.products.all, QUERY_KEYS.summary.all],
+      },
+    });
+  ```
+
+- **A delete** shows an Undo toast that calls the restore endpoint: `showUndoToast(message, () => restore.mutate(id))`. Give the delete mutation `meta: { successToast: false }`, and use `<DeleteButton>`, which needs a second tap.
+- **A form in a sheet:** add the sheet's kind to `ISheet` in `lib/types.ts`, the form to `components/shared/forms/`, and a case to `describeSheet` in `components/shared/sheets/SheetHost.tsx`. Build the form from `FormField` and the inputs in `components/shared/inputs/`: `AmountInput` for money, `QuantityStepper`, `ChoiceChips`.
+- **Formatting:** use `formatBdt`, `formatEur` and `formatShortDate` from `@stock-sales/shared` (৳1,20,000 · €6.50 · 14 Dec).
+
 ## Tests
 
-`npm test` runs the costing engine tests (`packages/shared`: the spec's Examples A, B and C) and then the API tests (`apps/api/test`: auth, business isolation, validation, undo and restore, staff permissions, the summary checked against the engine, lists and the Excel export).
+`npm test` runs three suites:
+
+- **Costing engine** (`packages/shared`): the spec's Examples A, B and C.
+- **API** (`apps/api/test`): auth, business isolation, validation, undo and restore, staff permissions, the summary checked against the engine, lists and the Excel export.
+- **Web unit tests** (`apps/web`, next to the code): amount parsing, product search and duplicate checks, the API client, and the sign-in redirect guard.
 
 The API tests need `npm run db:local:test -w apps/api` running. They migrate and wipe that database before each run, and refuse to start if `TEST_DATABASE_URL` is the same as `DATABASE_URL`.
+
+### Manual checklist
+
+Before a release, on a real iPhone and a real Android phone, with the app served over HTTPS:
+
+- [ ] Install the app to the home screen.
+- [ ] Scan a real product's barcode.
+- [ ] Add stock.
+- [ ] Sell.
+- [ ] Mark the sale paid.
+- [ ] Count stock.
+- [ ] Download the Excel file.
 
 ## Troubleshooting
 
@@ -178,3 +302,18 @@ The API tests need `npm run db:local:test -w apps/api` running. They migrate and
 - **"Invalid environment variables" at startup.** The message lists each bad variable. Usually `JWT_SECRET` is empty or short.
 - **`prisma dev --detach` fails with "Port … is not available".** Run it in the foreground, as the scripts do.
 - **npm warns that install scripts for `prisma`, `@prisma/engines` or `esbuild` weren't run.** That's safe to ignore: everything works without them.
+- **The web app says "Can't reach the server".** The API isn't running, or `API_URL` in `apps/web/.env` points somewhere else. Restart `npm run dev` after changing it.
+- **Signing in works but every page sends you back to `/login`.** The browser didn't keep the session cookie. With `NODE_ENV=production` the cookie is `Secure`, so the site must be served over HTTPS (or set `COOKIE_SECURE=false` to try a production build on plain `http://`).
+
+## Ideas for later
+
+Out of scope for v1:
+
+- FIFO costing.
+- An offline queue for writes. v1 needs a connection to save.
+- Reading shop receipts with OCR.
+- Facebook and Messenger integration.
+- Customer invoices.
+- Multiple warehouses.
+- More currencies than EUR and BDT.
+- A Bangla translation of the UI.

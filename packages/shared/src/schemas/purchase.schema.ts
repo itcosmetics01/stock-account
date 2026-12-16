@@ -70,4 +70,5 @@ export const purchaseListQuerySchema = z
 export type ICreatePurchaseInput = z.infer<typeof createPurchaseSchema>;
 export type ICreatePurchaseFormValues = z.input<typeof createPurchaseSchema>;
 export type IUpdatePurchaseInput = z.infer<typeof updatePurchaseSchema>;
+export type IUpdatePurchaseFormValues = z.input<typeof updatePurchaseSchema>;
 export type IPurchaseListQuery = z.infer<typeof purchaseListQuerySchema>;

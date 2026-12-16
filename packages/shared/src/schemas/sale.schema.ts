@@ -85,5 +85,6 @@ export const saleListQuerySchema = z
 export type ICreateSaleInput = z.infer<typeof createSaleSchema>;
 export type ICreateSaleFormValues = z.input<typeof createSaleSchema>;
 export type IUpdateSaleInput = z.infer<typeof updateSaleSchema>;
+export type IUpdateSaleFormValues = z.input<typeof updateSaleSchema>;
 export type IUpdateSaleStatusInput = z.infer<typeof updateSaleStatusSchema>;
 export type ISaleListQuery = z.infer<typeof saleListQuerySchema>;

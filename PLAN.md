@@ -48,7 +48,15 @@ Prisma Postgres
 │  │  │  ├─ scripts/createUser.ts
 │  │  │  └─ generated/prisma/    Prisma client output (git-ignored)
 │  │  └─ test/                   Vitest + Supertest against a test database
-│  └─ web/                       Next.js 16 PWA (phase 5)
+│  └─ web/                       Next.js 16 (App Router), shadcn/ui on Base UI, TanStack Query
+│     ├─ proxy.ts                signed-out page requests → /login
+│     ├─ next.config.ts          /api/* rewrite to API_URL, security headers, standalone output
+│     ├─ app/                    one route group per module, see below
+│     ├─ components/ui/          shadcn/ui primitives
+│     ├─ components/shared/      app-wide components: shell, tab bar, sheets, forms, inputs, scanner
+│     ├─ service/<area>/         requests + hooks used by several modules
+│     ├─ hooks/  lib/  utils/    shared hooks; env, query client and keys, types; plain helpers
+│     └─ public/                 static files (icons, scanner wasm, service worker)
 ├─ packages/
 │  └─ shared/src/
 │     ├─ enums.ts  money.ts  dates.ts  costing.ts
@@ -72,6 +80,28 @@ Every feature is a folder in `apps/api/src/modules/` with the same files:
 
 Modules: `health`, `auth`, `settings`, `user`, `product`, `shipment`, `purchase`, `sale`, `stock`,
 `expense`, `summary`, `export`.
+
+### Web module shape
+
+Every area of the web app is a Next.js route group in `apps/web/app/` that owns its routes and
+private folders (the `_` prefix keeps them out of routing):
+
+| Folder         | Responsibility                                                                   |
+| -------------- | -------------------------------------------------------------------------------- |
+| `layout.tsx`   | The group's layout: `<AppShell>` (tab bar) for app screens, centred for sign-in  |
+| `<route>/`     | `page.tsx` files, thin: they render the module's screen component                |
+| `_actions/`    | The module's own requests and TanStack Query hooks (`getSales()` + `useSales()`) |
+| `_components/` | The module's own components, nested by sub-feature where it helps (`product/`)   |
+| `_config/`     | The module's constants: filters, links, quick actions                            |
+
+Modules: `(auth)`, `(home)`, `(stock)`, `(sales)`, `(purchases)`, `(shipments)`, `(expenses)`,
+`(more)`, `(settings)`. Anything a second module needs moves to the shared layer: `components/shared`,
+`service/`, `hooks/`, `lib/` or `utils/`. ESLint forbids importing another module's private folders.
+
+Data flow: a component calls a hook. The hook calls a request function, the request function calls
+`apiClient`, and `apiClient` calls `fetch("/api/...")`. Writes declare the query keys they change
+in `meta.invalidates`, and one `MutationCache` handler shows the toast and refreshes them. Forms open
+in sheets (drawer on phones, dialog on desktop) through `useSheet().openSheet({ kind, ... })`.
 
 ## Data model
 

@@ -74,6 +74,38 @@ Choices that `BUILD_PROMPT.md` leaves open, each with one line on why.
 - **৳ columns use standard thousands grouping (`#,##0`), not Indian lakh grouping:** Excel number formats can't group digits in twos reliably across locales.
 - **Amounts are written as numbers in taka or euros with a number format, not as text:** cells stay summable and sortable.
 
+## Web app
+
+- **Each area of the app is a route group (`app/(stock)/`, `app/(sales)/`…) that holds its own `_actions/`, `_components/` and `_config/`. Code used by more than one area moves to `components/shared/`, `service/`, `hooks/`, `lib/` or `utils/`:** that's the owner's Next.js module convention. ESLint (`no-restricted-imports`) stops one group from importing another's private folders.
+- **Data goes through TanStack Query, the spec's choice, so a module's `_actions/` holds request functions and their `useX` hooks rather than server actions. Each write lists the query keys it changes in `meta.invalidates`, which does the job `revalidateTag` does elsewhere:** the browser calls the same-origin `/api` directly. The API stays the only backend, and optimistic updates and Undo stay simple.
+- **Write toasts and cache refreshes run once, in the query client's `MutationCache`:** every write shows the API's message and refreshes what it changed, with no code repeated per form. A write opts out with `meta.successToast: false` when it shows its own Undo toast, or `meta.errorToast: false` (sign-in shows its error inline instead).
+- **A 401 anywhere sends the browser to `/login?next=…` with a full page load:** no data from the old session stays in memory.
+- **Reads retry only after a network failure or a 5xx, at most twice, and writes never retry:** a 4xx won't change on retry, and a repeated write could save twice.
+- **Products are loaded once (`GET /products?includeArchived=true`) and searched and filtered in the browser:** the list isn't paginated, so the Stock screen, the product pickers and the scanner share one cached list and update as you type without a request.
+- **Forms validate with the shared Zod schemas through `zodResolver`, and API field errors go back onto the same fields (`utils/formErrors.ts`):** a form accepts exactly what the API accepts.
+- **The forms check a new product's name and barcode against the cached list before saving, using the API's rules:** Add stock may create an inline new shipment first, and a duplicate the API rejects would otherwise leave that shipment empty.
+- **All forms open from one `SheetHost`, driven by a typed `ISheet` value (`openSheet({ kind: "sell", productId })`):** any screen, the scanner or another sheet can open any form. The sheet is a Base UI Drawer below 768 px wide and a Dialog above.
+- **An open sheet belongs to the page it was opened on:** following a link out of a sheet ("Open product page") closes it instead of carrying it to the next screen.
+- **shadcn/ui uses its Base UI style (`base-nova`), not Radix, and the drawer is Base UI's, not `vaul`:** one headless library for every primitive, and Base UI's drawer keeps inputs above the on-screen keyboard (`VirtualKeyboardProvider`).
+- **The generated shadcn components were resized to the spec's minimums (44 px touch targets, 16 px inputs) and the unused ones deleted:** iOS zooms into inputs under 16 px.
+- **Toast styles use Tailwind's important modifier (`text-base!`):** Sonner injects unlayered CSS that would otherwise override Tailwind's layered utilities. Without it toasts render at 13 px with a 36 px Undo button.
+- **`cn()` is re-exported from shadcn's `cn` package, a compiled drop-in for `clsx` + `tailwind-merge` that the shadcn CLI installs:** it does the same join-and-merge, kept as generated.
+- **Dark mode follows the system setting only (Tailwind's default `prefers-color-scheme` variant), with no theme switch and no `next-themes`:** that's what the spec asks for, and it needs no script before first paint.
+- **Money inputs accept a decimal comma: "6,50" is 6.5, while "1,500" is 1500:** prices are typed in Italy, where the comma is the decimal separator. A comma followed by one or two digits is read as decimal, and anything else as thousands grouping.
+- **The Sell form also offers "Other" next to bKash, Nagad, Rocket, COD and Bank:** the API's enum has it, for payments that fit none of the five.
+- **Deleting a product is permanent and has no Undo. Archiving has the Undo:** the API only lets a product with no records be deleted, so archiving is the everyday way to hide one.
+- **The sign-in error shows inline, above the button, rather than as a toast:** it stays visible while the password is corrected, and it's announced (`role="alert"`).
+- **The Excel export is fetched and saved from a blob, rather than by linking to `/api/export.xlsx`:** the button can show progress, success and readable errors (such as 403 for staff), and the file name comes from `Content-Disposition`.
+- **`proxy.ts` only checks that the session cookie exists:** the web app can't verify the JWT and doesn't need to. The API is the real gate, and an invalid cookie gets a 401 that sends the user to `/login`.
+- **`SESSION_COOKIE_NAME` lives in `packages/shared`, which is marked `"sideEffects": false`:** `proxy.ts` and the API use the same name, and bundles keep only the helpers they import.
+- **`API_URL` is read at build time and compiled into the rewrite, so rebuild after changing it. `lib/env.ts` requires it in production builds but lets `next typegen` (part of `npm run typecheck`) run without it:** Next loads the config in production mode for typegen too.
+- **`next.config.ts` imports `./lib/env.ts` with its extension (`allowImportingTsExtensions`):** Node loads the config as native TypeScript, and that needs explicit extensions.
+- **There's no Content-Security-Policy yet. The other headers are set (`nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`, and a `Permissions-Policy` that allows only the camera):** a CSP for Next's inline scripts needs per-request nonces, which makes every page dynamic. Revisit in phase 8.
+- **`eslint-config-next` isn't used:** it doesn't support ESLint 10 yet, so the root flat config adds `@next/eslint-plugin-next` (Core Web Vitals rules), `eslint-plugin-react-hooks` and `@tanstack/eslint-plugin-query` directly.
+- **`next dev` is told not to write `AGENTS.md` (`agentRules: false`, `experimental.agentUpgrade: false`):** it's a generated file for AI coding tools and has no place in the repo.
+- **The API keeps idle connections open for 65 s (`keepAliveTimeout`):** Next's rewrite proxy reuses idle connections for up to 5 s, the same as Node's default server timeout. That race made some proxied requests fail with ECONNRESET, which showed as a 500.
+- **Web unit tests (Vitest) sit next to the code they test, and the screens are checked by hand:** the tests cover the pure logic (amount parsing, product search, duplicate checks, the API client, the sign-in redirect guard), and the README's manual checklist covers the rest.
+
 ## Dependencies
 
 - **`npm audit` reports 11 issues (5 high) and they stay unfixed for now.** They come from exceljs 4.4.0 (unzipper, archiver, uuid, glob) and the Prisma CLI (effect). The code paths aren't used: the API only writes workbooks, unzipper is only used by ExcelJS's streaming reader, and `effect` only parses our own `prisma.config.ts` at CLI time. npm's suggested fixes are major downgrades (exceljs 1.7, prisma 6), so they're not applied. Check again when exceljs or Prisma 7 ships an update.

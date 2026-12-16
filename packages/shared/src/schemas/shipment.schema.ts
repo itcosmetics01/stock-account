@@ -60,4 +60,5 @@ export const shipmentListQuerySchema = z
 export type ICreateShipmentInput = z.infer<typeof createShipmentSchema>;
 export type ICreateShipmentFormValues = z.input<typeof createShipmentSchema>;
 export type IUpdateShipmentInput = z.infer<typeof updateShipmentSchema>;
+export type IUpdateShipmentFormValues = z.input<typeof updateShipmentSchema>;
 export type IShipmentListQuery = z.infer<typeof shipmentListQuerySchema>;

@@ -66,4 +66,5 @@ export type INewProductInput = z.infer<typeof newProductSchema>;
 export type ICreateProductInput = z.infer<typeof createProductSchema>;
 export type ICreateProductFormValues = z.input<typeof createProductSchema>;
 export type IUpdateProductInput = z.infer<typeof updateProductSchema>;
+export type IUpdateProductFormValues = z.input<typeof updateProductSchema>;
 export type IProductListQuery = z.infer<typeof productListQuerySchema>;

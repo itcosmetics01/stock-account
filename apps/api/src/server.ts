@@ -11,6 +11,12 @@ const server = createApp().listen(env.PORT, (error) => {
   logger.info(`API listening on http://localhost:${env.PORT}/api`);
 });
 
+// The web app proxies /api/* to here with Node's keep-alive agent, which reuses an idle connection
+// for up to 5 s. Node closes idle connections after 5 s too, so the proxy could send a request on
+// a connection the API is closing (ECONNRESET, a 500 in the browser). Keep them open for longer.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+
 const shutdown = (signal: NodeJS.Signals) => {
   logger.info(`${signal} received: closing the server`);
   server.close(() => {
