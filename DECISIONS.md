@@ -106,6 +106,13 @@ Choices that `BUILD_PROMPT.md` leaves open, each with one line on why.
 - **The API keeps idle connections open for 65 s (`keepAliveTimeout`):** Next's rewrite proxy reuses idle connections for up to 5 s, the same as Node's default server timeout. That race made some proxied requests fail with ECONNRESET, which showed as a 500.
 - **TanStack Query Devtools only show in development, and only with `NEXT_PUBLIC_QUERY_DEVTOOLS=true` in `apps/web/.env`:** their floating button covered header actions and the scanner's close button.
 - **Web unit tests (Vitest) sit next to the code they test, and the screens are checked by hand:** the tests cover the pure logic (amount parsing, product search, duplicate checks, the API client, the sign-in redirect guard, the scanner's rules, the install prompt, iPhone detection), and the README's manual checklist covers the rest.
+- **`allowedDevOrigins` lists this computer's own IPv4 addresses, read when `next dev` starts:** Next.js 16 refuses its dev connection (`/_next/hmr`) from any host but `localhost`, so a phone that opened `http://192.168.x.x:3000` got the page, but React never started. Only this computer's addresses are added, so pages from other sites are still refused.
+- **The sign-in form has `method="post"`:** if Sign in is tapped before React starts, the browser sends the form itself. Without a method that was a GET, which put the email and password in the address bar, the history and the dev server's log. A POST to `/login` just shows the form again.
+- **The theme, and which currency comes first, are chosen under More → Display and kept per device (localStorage), not per user or business:** they're about how one phone looks, they need no API change, and the theme must be known before the page paints, before any request.
+- **Dark mode is a `dark` class on `<html>` (Tailwind `@custom-variant dark`), set by an inline script in `<head>` before the first paint:** the system media query alone couldn't be overridden by a choice. Auto (the default) still follows the device, also while the app is open. A Content-Security-Policy added later must allow this script by hash or nonce. `<html>` has `suppressHydrationWarning` because the script changes it before React starts.
+- **Transitions are paused for one tick while the theme switches:** otherwise chips and buttons with colour transitions faded slowly while everything else changed at once, and the chosen chip briefly looked unchosen.
+- **Every amount shows in both taka and euros, and More → Display only picks which comes first:** the owner buys in euros and sells in taka, and asked to see both. The choice applies to amounts kept in taka (prices, sales, costs, profit). Amounts kept in euros (purchase prices, shipping, euro expenses) always show euros first, because that's what was paid and typed. Forms stay in taka because prices are typed in taka, and the Excel export is unchanged.
+- **A purchase, shipment or euro expense converts at its own rate, and everything else at the current rate in Settings:** changing the rate must not change past costs, so a purchase keeps showing what it cost in both currencies. Sales keep no rate of their own, so sales, products and Home use the rate in Settings and change when it changes. Home says which rate it used.
 
 ## Scanner
 
@@ -142,6 +149,17 @@ Choices that `BUILD_PROMPT.md` leaves open, each with one line on why.
 - **The icons are drawn by `apps/web/scripts/generateIcons.ts` (a small PNG encoder on `node:zlib`, no image library) and committed:** they're tiny, and the build doesn't depend on an image tool. The maskable icon keeps the bars well inside Android's 80% safe zone.
 - **The 180 px Apple icon and the SVG favicon use Next's `app/apple-icon.png` and `app/icon.svg` file conventions. The manifest has `id: "/"` and white theme and background colours:** a manifest can only have one theme colour, and the per-scheme `<meta name="theme-color">` tags already handle dark mode.
 - **The app's name, description and theme colours are constants in `lib/appMetadata.ts`, shared by the layout's metadata and the manifest:** `offline.html` can't import them, so it repeats them, and both files say so.
+
+## Deployment (Vercel)
+
+- **Two Vercel projects from one repository, Root Directory `apps/api` and `apps/web`, each with a `vercel.json` that sets its build:** the owner chose Vercel, and the shared package and Prisma client aren't in git, so each build starts at the repository root and makes them first.
+- **`DEPLOY.md` covers Vercel only, plus a short note for other hosts:** the owner chose Vercel, and the code stays host-agnostic (`npm run build`, `npm start`, `PORT`, `/api/health`).
+- **Vercel serves the API from the compiled `dist/app.js` (`outputDirectory: "dist"`):** otherwise its Express preset picks `src/app.ts` and compiles it with its own TypeScript settings, which fail on helmet's types. This way Vercel runs exactly what `npm run build` makes. `app.ts` default-exports the app and `server.ts` listens with it.
+- **Migrations run in the API's build, on production deploys only (`VERCEL_ENV=production`):** the spec asks for `prisma migrate deploy` as a build step, and a branch preview must never change the production schema.
+- **An unset `NODE_ENV` means `production` in the API, and Vercel never sets it:** as a project variable it breaks `next build` (`development`) or makes npm skip the build tools (`production`). A host that forgets it still gets Secure cookies and no CORS. `.env.example` sets `development` for local work.
+- **The API gives Prisma its own `pg.Pool`, registered with `attachDatabasePool` from `@vercel/functions`:** Vercel pauses idle instances, and a paused pool can't close its idle connections. Off Vercel the call does nothing, and `disposeExternalPool` keeps `$disconnect()` closing the pool.
+- **`DATABASE_URL` is Prisma Postgres's direct connection, not the pooled one:** Prisma recommends the direct connection for migrations, and a small team stays far below its connection limit.
+- **Both apps pin Node `24.x` in `engines`:** Vercel otherwise builds and runs on its newest default. This matches `.nvmrc`.
 
 ## Dependencies
 

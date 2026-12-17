@@ -1,6 +1,6 @@
 "use client";
 
-import { formatBdt, type IProductView } from "@stock-sales/shared";
+import type { IProductView } from "@stock-sales/shared";
 import {
   ArrowRightIcon,
   ClipboardCheckIcon,
@@ -11,18 +11,20 @@ import Link from "next/link";
 import StockStatusBadge from "@/components/shared/badges/StockStatusBadge";
 import { SheetBody } from "@/components/shared/sheets/ResponsiveSheet";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useMoneyFormat } from "@/hooks/useMoneyFormat";
 import { useSheet } from "@/hooks/useSheet";
 import { cn } from "@/lib/utils";
 
 /** A product found by scanning: its stock and the next step (Add stock, Sell, Count). */
 export default function ProductQuickView({ product }: { product: IProductView }) {
   const { openSheet } = useSheet();
+  const { fromTaka } = useMoneyFormat();
   const { stats } = product;
 
   const figures = [
-    { label: "Cost each", value: formatBdt(stats.avgCostBdtPoisha) },
-    { label: "Sells for", value: formatBdt(product.sellPriceBdtPoisha) },
-    { label: "Profit each", value: formatBdt(stats.marginBdtPoisha) },
+    { label: "Cost each", value: fromTaka(stats.avgCostBdtPoisha) },
+    { label: "Sells for", value: fromTaka(product.sellPriceBdtPoisha) },
+    { label: "Profit each", value: fromTaka(stats.marginBdtPoisha) },
   ];
 
   return (
@@ -46,7 +48,10 @@ export default function ProductQuickView({ product }: { product: IProductView })
         {figures.map((figure) => (
           <div key={figure.label}>
             <dt className="text-sm text-muted-foreground">{figure.label}</dt>
-            <dd className="text-lg font-semibold tabular-nums">{figure.value}</dd>
+            <dd className="text-lg font-semibold tabular-nums">{figure.value.main}</dd>
+            {figure.value.other ? (
+              <dd className="text-sm text-muted-foreground tabular-nums">{figure.value.other}</dd>
+            ) : null}
           </div>
         ))}
       </dl>

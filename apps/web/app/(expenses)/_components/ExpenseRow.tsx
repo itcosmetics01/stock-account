@@ -1,12 +1,12 @@
-import {
-  EXPENSE_TYPE_LABELS,
-  formatBdt,
-  formatEur,
-  formatShortDate,
-  type IExpenseView,
-} from "@stock-sales/shared";
+"use client";
 
-/** One expense, in the currency it was paid in. Tap to edit. */
+import { EXPENSE_TYPE_LABELS, formatShortDate, type IExpenseView } from "@stock-sales/shared";
+import { useMoneyFormat } from "@/hooks/useMoneyFormat";
+
+/**
+ * One expense, in taka and euros. Paid in euros: the euros, then the taka at its own rate.
+ * Paid in taka: the currency chosen under More first. Tap to edit.
+ */
 export default function ExpenseRow({
   expense,
   onEdit,
@@ -14,7 +14,11 @@ export default function ExpenseRow({
   expense: IExpenseView;
   onEdit: () => void;
 }) {
-  const isEuro = expense.currency === "EUR";
+  const { fromEuros, fromTaka } = useMoneyFormat();
+  const amount =
+    expense.currency === "EUR" && expense.eurToBdt
+      ? fromEuros(expense.amountMinor, { rate: expense.eurToBdt })
+      : fromTaka(expense.amountMinor);
 
   return (
     <button
@@ -24,17 +28,13 @@ export default function ExpenseRow({
     >
       <span className="flex items-baseline justify-between gap-3">
         <span className="truncate text-lg font-semibold">{EXPENSE_TYPE_LABELS[expense.type]}</span>
-        <span className="shrink-0 text-lg font-bold tabular-nums">
-          {isEuro ? formatEur(expense.amountMinor) : formatBdt(expense.amountMinor)}
-        </span>
+        <span className="shrink-0 text-lg font-bold tabular-nums">{amount.main}</span>
       </span>
       <span className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
         <span className="truncate">
           {[formatShortDate(expense.spentOn), expense.notes].filter(Boolean).join(" · ")}
         </span>
-        {isEuro ? (
-          <span className="shrink-0 tabular-nums">{formatBdt(expense.amountBdtPoisha)}</span>
-        ) : null}
+        {amount.other ? <span className="shrink-0 tabular-nums">{amount.other}</span> : null}
       </span>
     </button>
   );

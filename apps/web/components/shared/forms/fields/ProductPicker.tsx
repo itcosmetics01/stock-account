@@ -1,6 +1,6 @@
 "use client";
 
-import { formatBdt, type IProductView } from "@stock-sales/shared";
+import type { IProductView } from "@stock-sales/shared";
 import { PlusIcon, ScanBarcodeIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -11,8 +11,10 @@ import ListSkeleton from "@/components/shared/ListSkeleton";
 import QueryError from "@/components/shared/QueryError";
 import BarcodeScanner from "@/components/shared/scanner/BarcodeScanner";
 import { Button } from "@/components/ui/button";
+import { useMoneyFormat } from "@/hooks/useMoneyFormat";
 import { pluralize } from "@/lib/utils";
 import { useProducts } from "@/service/products/getProducts";
+import { formatMoneyText } from "@/utils/moneyText";
 import { searchProducts } from "@/utils/productSearch";
 
 /** How many matches to list before asking for a more precise search. */
@@ -43,6 +45,7 @@ export default function ProductPicker({
   controlProps,
 }: IProductPickerProps) {
   const productsQuery = useProducts();
+  const { fromTaka } = useMoneyFormat();
   const [query, setQuery] = useState("");
   const [isChanging, setIsChanging] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
@@ -72,7 +75,7 @@ export default function ProductPicker({
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             <span>{pluralize(selected.stats.inStock, "in stock", "in stock")}</span>
             {selected.sellPriceBdtPoisha !== null ? (
-              <span>· sells for {formatBdt(selected.sellPriceBdtPoisha)}</span>
+              <span>· sells for {formatMoneyText(fromTaka(selected.sellPriceBdtPoisha))}</span>
             ) : null}
             <StockStatusBadge status={selected.stats.stockStatus} />
           </p>

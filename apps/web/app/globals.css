@@ -3,11 +3,13 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Design tokens. Light: white background, near-black text, concrete grey panels. Dark mode
- * follows the system setting (Tailwind's default `dark:` variant is the prefers-color-scheme
- * media query) with a #1a1a19 background. Safety yellow (`scan`) is for the Scan button only.
+ * Design tokens. Light: white background, near-black text, concrete grey panels. Dark: a
+ * #1a1a19 background, used when <html> has the `dark` class. That class comes from the theme
+ * chosen under More, which by default follows the phone's setting (utils/theme.ts), so `dark:`
+ * utilities follow the class too. Safety yellow (`scan`) is for the Scan button only.
  * Every pair below meets WCAG AA contrast (4.5:1 for text, 3:1 for input borders).
  */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --font-heading: var(--font-sans);
@@ -44,7 +46,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --radius: 0.75rem;
   --background: #ffffff;
   --foreground: #111110;
@@ -70,29 +72,28 @@
   --scan-foreground: #111110;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #1a1a19;
-    --foreground: #f2f2ef;
-    --card: #2d2d2b;
-    --card-foreground: #f2f2ef;
-    --popover: #222221;
-    --popover-foreground: #f2f2ef;
-    --primary: #f2f2ef;
-    --primary-foreground: #111110;
-    --secondary: #3a3a37;
-    --secondary-foreground: #f2f2ef;
-    --muted: #262625;
-    --muted-foreground: #a9a9a3;
-    --accent: #333331;
-    --accent-foreground: #f2f2ef;
-    --destructive: #ff7b6e;
-    --success: #6bd98f;
-    --warning: #f2b54a;
-    --border: #3a3a37;
-    --input: #7a7a74;
-    --ring: #f2f2ef;
-  }
+:root.dark {
+  color-scheme: dark;
+  --background: #1a1a19;
+  --foreground: #f2f2ef;
+  --card: #2d2d2b;
+  --card-foreground: #f2f2ef;
+  --popover: #222221;
+  --popover-foreground: #f2f2ef;
+  --primary: #f2f2ef;
+  --primary-foreground: #111110;
+  --secondary: #3a3a37;
+  --secondary-foreground: #f2f2ef;
+  --muted: #262625;
+  --muted-foreground: #a9a9a3;
+  --accent: #333331;
+  --accent-foreground: #f2f2ef;
+  --destructive: #ff7b6e;
+  --success: #6bd98f;
+  --warning: #f2b54a;
+  --border: #3a3a37;
+  --input: #7a7a74;
+  --ring: #f2f2ef;
 }
 
 @layer base {

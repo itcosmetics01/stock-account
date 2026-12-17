@@ -1,9 +1,9 @@
-import { createApp } from "./app.js";
+import app from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
 
-const server = createApp().listen(env.PORT, (error) => {
+const server = app.listen(env.PORT, (error) => {
   if (error) {
     logger.fatal({ err: error }, "The API could not start");
     process.exit(1);

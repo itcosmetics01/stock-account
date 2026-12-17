@@ -7,7 +7,15 @@ import {
   resolvePeriodPreset,
   todayIsoDate,
 } from "../src/dates.js";
-import { formatBdt, formatEur, formatPercent, formatRate, toMinorUnits } from "../src/money.js";
+import {
+  bdtToEurCents,
+  eurCentsToBdtPoisha,
+  formatBdt,
+  formatEur,
+  formatPercent,
+  formatRate,
+  toMinorUnits,
+} from "../src/money.js";
 import { createPurchaseSchema, createSaleSchema, emailSchema } from "../src/schemas/index.js";
 
 describe("money", () => {
@@ -23,6 +31,20 @@ describe("money", () => {
     expect(formatEur(650)).toBe("€6.50");
     expect(formatEur(123_456)).toBe("€1,234.56");
     expect(formatEur(null, "?")).toBe("?");
+  });
+
+  it("converts taka to euros at a rate", () => {
+    expect(bdtToEurCents(14_200, 142)).toBe(100);
+    // ৳5,000 at ৳142 per €1 is €35.2112…
+    expect(formatEur(bdtToEurCents(500_000, 142))).toBe("€35.21");
+    expect(formatEur(bdtToEurCents(-500_000, 142))).toBe("-€35.21");
+  });
+
+  it("converts euros to taka at a rate", () => {
+    expect(eurCentsToBdtPoisha(100, 142)).toBe(14_200);
+    // €6.50 at ৳142.5 per €1 is ৳926.25
+    expect(formatBdt(eurCentsToBdtPoisha(650, 142.5))).toBe("৳926");
+    expect(formatBdt(eurCentsToBdtPoisha(-650, 142))).toBe("-৳923");
   });
 
   it("formats rates and percentages", () => {

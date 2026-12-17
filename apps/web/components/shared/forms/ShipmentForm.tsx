@@ -3,8 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   createShipmentSchema,
-  formatBdt,
-  formatEur,
   SHIPMENT_METHOD_LABELS,
   SHIPMENT_METHODS,
   SHIPMENT_STATUS_LABELS,
@@ -27,6 +25,7 @@ import { FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useMoneyFormat } from "@/hooks/useMoneyFormat";
 import { pluralize, toOptions } from "@/lib/utils";
 import { useCreateShipment } from "@/service/shipments/createShipment";
 import { useDeleteShipment } from "@/service/shipments/deleteShipment";
@@ -72,13 +71,15 @@ const toFormValues = (
         notes: "",
       };
 
-/** What a shipment adds to each item's cost. */
+/** What a shipment adds to each item's cost, in euros and taka at the shipment's own rate. */
 function ShipmentFigures({ shipment }: { shipment: IShipmentView }) {
+  const { fromEuros, fromTaka } = useMoneyFormat();
+  const rate = shipment.eurToBdt;
   const figures = [
-    { label: "Goods value", value: formatEur(shipment.goodsEurCents) },
-    { label: "Shipping", value: `${shipment.shippingPercent.toFixed(1)}%` },
-    { label: "Customs per €100", value: formatBdt(shipment.customsPer100EurBdtPoisha) },
-    { label: "Items", value: shipment.itemCount.toLocaleString("en-IN") },
+    { label: "Goods value", value: fromEuros(shipment.goodsEurCents, { rate }) },
+    { label: "Shipping", value: { main: `${shipment.shippingPercent.toFixed(1)}%`, other: null } },
+    { label: "Customs per €100", value: fromTaka(shipment.customsPer100EurBdtPoisha, { rate }) },
+    { label: "Items", value: { main: shipment.itemCount.toLocaleString("en-IN"), other: null } },
   ];
   return (
     <div className="rounded-xl bg-card p-4">
@@ -86,7 +87,10 @@ function ShipmentFigures({ shipment }: { shipment: IShipmentView }) {
         {figures.map((figure) => (
           <div key={figure.label}>
             <dt className="text-sm text-muted-foreground">{figure.label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{figure.value}</dd>
+            <dd className="text-xl font-semibold tabular-nums">{figure.value.main}</dd>
+            {figure.value.other ? (
+              <dd className="text-sm text-muted-foreground tabular-nums">{figure.value.other}</dd>
+            ) : null}
           </div>
         ))}
       </dl>

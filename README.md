@@ -8,7 +8,7 @@ Stock, sales and profit tracking for a reseller who buys in Italy (in euros) and
 | `apps/api`        | Express 5 REST API with Prisma 7 on PostgreSQL                                              |
 | `packages/shared` | Zod schemas, response types, the costing engine, money and date helpers (API + web)         |
 
-`PLAN.md` covers the architecture and phases, and `DECISIONS.md` lists the choices the spec left open.
+`PLAN.md` covers the architecture and phases, and `DECISIONS.md` lists the choices the spec left open. `DEPLOY.md` explains how to put the app on Vercel.
 
 ## Requirements
 
@@ -57,6 +57,8 @@ This builds `packages/shared` and the Prisma client, then runs three processes t
 - `web`: the web app on <http://localhost:3000>. Open it and sign in.
 
 The browser only ever talks to the web app. Next.js forwards `/api/*` to the API, so the session cookie stays on one origin.
+
+**On a phone:** join the same Wi-Fi and open the Network address that `npm run dev` prints, like `http://192.168.1.62:3000`. Everything works there except the camera and installing, which need HTTPS (see [Scanning](#scanning)). The dev server trusts this computer's own network addresses as they were when it started, so restart `npm run dev` after joining another network.
 
 To try the API from a terminal, sign in with a cookie jar:
 
@@ -111,17 +113,17 @@ Both apps validate their environment with Zod at startup and refuse to start if 
 
 `apps/api/.env`:
 
-| Variable              | Required  | Notes                                                                   |
-| --------------------- | --------- | ----------------------------------------------------------------------- |
-| `DATABASE_URL`        | yes       | `postgres://…` direct connection                                        |
-| `JWT_SECRET`          | yes       | At least 32 bytes: `openssl rand -base64 48`                            |
-| `NODE_ENV`            | no        | `development` (default), `test` or `production`                         |
-| `PORT`                | no        | Default `4000`                                                          |
-| `WEB_ORIGIN`          | no        | Dev only: the web app's origin, allowed by CORS. Production has no CORS |
-| `LOG_LEVEL`           | no        | Default `info`                                                          |
-| `COOKIE_SECURE`       | no        | Defaults to `true` in production and `false` elsewhere                  |
-| `SHADOW_DATABASE_URL` | no        | Used by `db:migrate`                                                    |
-| `TEST_DATABASE_URL`   | for tests | Wiped by every test run. Never point it at real data                    |
+| Variable              | Required  | Notes                                                                                  |
+| --------------------- | --------- | -------------------------------------------------------------------------------------- |
+| `DATABASE_URL`        | yes       | `postgres://…` direct connection                                                       |
+| `JWT_SECRET`          | yes       | At least 32 bytes: `openssl rand -base64 48`                                           |
+| `NODE_ENV`            | no        | `development` (as in `.env.example`), `test` or `production`. Unset means `production` |
+| `PORT`                | no        | Default `4000`                                                                         |
+| `WEB_ORIGIN`          | no        | Dev only: the web app's origin, allowed by CORS. Production has no CORS                |
+| `LOG_LEVEL`           | no        | Default `info`                                                                         |
+| `COOKIE_SECURE`       | no        | Defaults to `true` in production and `false` elsewhere                                 |
+| `SHADOW_DATABASE_URL` | no        | Used by `db:migrate`                                                                   |
+| `TEST_DATABASE_URL`   | for tests | Wiped by every test run. Never point it at real data                                   |
 
 `apps/web/.env`:
 
@@ -169,7 +171,7 @@ The request schemas in `packages/shared/src/schemas` are the exact contract for 
 
 ```
 apps/api/src/
-  app.ts, server.ts       app setup (security, logging, routes, errors) and process lifecycle
+  app.ts, server.ts       app setup (security, logging, routes, errors), exported for Vercel; listening and shutdown
   config/env.ts           environment validated with Zod
   lib/                    Prisma client, logger
   middlewares/            requireAuth, requireRole, validateRequest, rate limits, errors
@@ -203,7 +205,11 @@ A mobile-first Next.js app (App Router). It renders the UI and nothing else: all
 - **Data:** TanStack Query. Reads are `useX()` hooks, and writes are `useMutation` hooks whose `meta.invalidates` lists the query keys they change. The query client then shows the API's message as a toast, shows errors, and refreshes those queries. No form repeats that code.
 - **Forms:** react-hook-form with the shared Zod schemas, so a form accepts exactly what the API does. API field errors come back onto the same fields.
 - **Sheets:** every form is a sheet that any screen can open with `useSheet().openSheet({ kind: "sell", productId })`. It's a bottom drawer on phones and a dialog from 768 px up.
-- **Look:** design tokens are in `app/globals.css`. Dark mode follows the system. The yellow `bg-scan` colour is for the Scan button only.
+- **Look:** design tokens are in `app/globals.css`. The yellow `bg-scan` colour is for the Scan button only.
+- **More → Display**, saved on each device:
+  - **Theme:** Auto (follows the device), Light or Dark. Dark is the `dark` class on `<html>`, so `dark:` utilities follow it. A script in `<head>` sets it before the first paint, so a dark page doesn't flash white (`utils/theme.ts`).
+  - **Currency:** every amount shows in taka and euros, and the choice is which comes first (taka by default). Amounts kept in euros (purchase prices, shipping, euro expenses) always show euros first. Purchases, shipments and euro expenses convert at their own rate; sales, products and Home at the rate in Settings. Forms still take taka.
+  - **In code:** `fromTaka(poisha)` and `fromEuros(cents, { rate })` from `useMoneyFormat()` return `{ main, other }`. Show `other` beside `main`: the `Money` component in a line of text, or a line of its own on a card. For amounts on screen, use these, not `formatBdt` or `formatEur`.
 - **App:** it installs to a phone's home screen, shows an offline page without a connection, and offers a reload after a deploy. See [Install, offline and updates](#install-offline-and-updates).
 
 ### Scanning
@@ -231,6 +237,7 @@ The app is split into modules, one per area, using Next.js route groups. A modul
 apps/web/
   proxy.ts                    signed-out page requests → /login (route protection only)
   next.config.ts              /api/* rewrite to API_URL, build id, security headers, standalone output
+  vercel.json                 Vercel's build: packages/shared, then the web app
   app/
     layout.tsx, globals.css   font, metadata, providers; design tokens
     manifest.ts               the web app manifest; icon.svg and apple-icon.png sit beside it
@@ -245,11 +252,14 @@ apps/web/
       _config/                the module's constants (filters, links)
   components/
     ui/                       shadcn/ui primitives (Base UI), no app logic
-    shared/                   used by several modules: AppShell, TabBar, sheets/, forms/, inputs/, scanner/, pwa/
+    shared/                   used by several modules: AppShell, TabBar, Money, sheets/, forms/, inputs/, scanner/, pwa/
   service/<area>/             requests and hooks used by several modules: createSale.ts → useCreateSale()
-  hooks/                      useSheet, useIsOwner, useMediaQuery, useDebouncedValue, useCameraScanner, useInstallApp
+  hooks/                      useSheet, useIsOwner, useMediaQuery, useDebouncedValue, useCameraScanner, useInstallApp,
+                              useTheme, useDisplayCurrency, useMoneyFormat
   lib/                        env, queryClient, queryKeys, shared types (ISheet…), app name and colours, small helpers
-  utils/                      apiClient, amount parsing, form errors, product search, file download, Undo toast, scanner/, pwa/
+  utils/                      apiClient, amount parsing, form errors, product search, file download, Undo toast,
+                              theme, devicePreference (choices kept on the device), moneyText (amounts in
+                              both currencies), scanner/, pwa/
   public/                     sw.js, offline.html, icons/ (zxing/ is copied in by predev and prebuild)
   scripts/                    copyScannerWasm.ts, generateIcons.ts
 ```
@@ -306,7 +316,7 @@ apps/web/
 
 - **Costing engine** (`packages/shared`): the spec's Examples A, B and C.
 - **API** (`apps/api/test`): auth, business isolation, validation, undo and restore, staff permissions, the summary checked against the engine, lists and the Excel export.
-- **Web unit tests** (`apps/web`, next to the code): amount parsing, product search and duplicate checks, the API client, the sign-in redirect guard, the scanner's rules (seen twice, cooldown, crops, camera errors), the install prompt and iPhone detection.
+- **Web unit tests** (`apps/web`, next to the code): amount parsing, product search and duplicate checks, the API client, the sign-in redirect guard, the scanner's rules (seen twice, cooldown, crops, camera errors), the install prompt and iPhone detection, the theme script, choices kept on the device, and amounts in both currencies.
 
 The API tests need `npm run db:local:test -w apps/api` running. They migrate and wipe that database before each run, and refuse to start if `TEST_DATABASE_URL` is the same as `DATABASE_URL`.
 
@@ -323,6 +333,12 @@ Before a release, on a real iPhone and a real Android phone, with the app served
 - [ ] Mark the sale paid.
 - [ ] Count stock.
 - [ ] Download the Excel file.
+- [ ] More → Display: Dark, then Light, then Auto while switching the phone's own dark mode. Close and reopen the app in Dark: no white flash.
+- [ ] Every amount shows taka and euros. More → Display → Euro first puts euros first on Home, Stock, Sales and a product page. Purchases show euros first either way.
+
+## Deploying
+
+[DEPLOY.md](DEPLOY.md) has the steps for Vercel: two projects (the API and the web app) from this repository, each set up by its own `vercel.json`.
 
 ## Troubleshooting
 
@@ -333,7 +349,8 @@ Before a release, on a real iPhone and a real Android phone, with the app served
 - **The web app says "Can't reach the server".** The API isn't running, or `API_URL` in `apps/web/.env` points somewhere else. Restart `npm run dev` after changing it.
 - **A production build on your computer shows old files.** Each build has its own service worker and cache, so build again rather than restarting. To start clean: DevTools → Application → Service workers → Unregister, and Storage → Clear site data. `npm run dev` removes the worker by itself.
 - **No "Install app" anywhere.** Browsers offer installing only over HTTPS (or on `localhost`), and not once the app is installed. On an iPhone, use Safari: the steps are under More → Install app.
-- **Signing in works but every page sends you back to `/login`.** The browser didn't keep the session cookie. With `NODE_ENV=production` the cookie is `Secure`, so the site must be served over HTTPS (or set `COOKIE_SECURE=false` to try a production build on plain `http://`).
+- **On a phone, the page shows but nothing works, and Sign in just shows the form again.** The page's JavaScript isn't running: the dev server only trusts `localhost` and this computer's own network addresses, as they were when it started. Restart `npm run dev` after joining another Wi-Fi. For an HTTPS tunnel, add the tunnel's host to `allowedDevOrigins` in `apps/web/next.config.ts`.
+- **Signing in works but every page sends you back to `/login`.** The browser didn't keep the session cookie. With `NODE_ENV=production`, or unset, the cookie is `Secure`, so the site must be served over HTTPS (or set `COOKIE_SECURE=false` to try a production build on plain `http://`).
 
 ## Ideas for later
 

@@ -8,7 +8,7 @@ import { notFound } from "./middlewares/notFound.js";
 import { requestLogger } from "./middlewares/requestLogger.js";
 import { apiRouter } from "./routes/index.js";
 
-/** Builds the Express app. Tests use it directly; server.ts adds the HTTP listener. */
+/** Builds the Express app. Tests build their own with it; the app below is the one that serves. */
 export const createApp = (): Express => {
   const app = express();
 
@@ -39,3 +39,10 @@ export const createApp = (): Express => {
   app.use(errorHandler);
   return app;
 };
+
+/**
+ * The app that serves requests. Vercel serves this default export from the compiled dist/app.js
+ * (vercel.json: framework "express", output directory dist). server.ts listens on PORT with it
+ * for `npm start` and `npm run dev`.
+ */
+export default createApp();

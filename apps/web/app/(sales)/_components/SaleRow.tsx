@@ -1,13 +1,10 @@
 "use client";
 
-import {
-  formatBdt,
-  formatShortDate,
-  PAYMENT_METHOD_LABELS,
-  type ISaleView,
-} from "@stock-sales/shared";
+import { formatShortDate, PAYMENT_METHOD_LABELS, type ISaleView } from "@stock-sales/shared";
 import { CheckIcon } from "lucide-react";
+import Money from "@/components/shared/Money";
 import { Button } from "@/components/ui/button";
+import { useMoneyFormat } from "@/hooks/useMoneyFormat";
 import DeliveryStatusBadge from "./DeliveryStatusBadge";
 import PaymentStatusBadge from "./PaymentStatusBadge";
 
@@ -17,9 +14,11 @@ interface ISaleRowProps {
   onMarkPaid: () => void;
 }
 
-/** One sale: customer, product × quantity, total, profit and statuses. Tap to edit. */
+/** One sale: customer, product × quantity, total and profit (taka and euros), statuses. Tap to edit. */
 export default function SaleRow({ sale, onEdit, onMarkPaid }: ISaleRowProps) {
+  const { fromTaka } = useMoneyFormat();
   const customer = sale.customerName ?? sale.customerPhone ?? "No customer name";
+  const total = fromTaka(sale.totalBdtPoisha);
 
   return (
     <div className="rounded-2xl border">
@@ -37,12 +36,18 @@ export default function SaleRow({ sale, onEdit, onMarkPaid }: ISaleRowProps) {
         <span className="block truncate text-base text-muted-foreground">
           {sale.productName} × {sale.quantity}
         </span>
-        <span className="mt-1 flex items-baseline justify-between gap-3">
-          <span className="text-2xl font-bold tabular-nums">{formatBdt(sale.totalBdtPoisha)}</span>
+        <span className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
+          <span className="tabular-nums">
+            <Money money={total} className="text-2xl font-bold" />
+          </span>
           <span className="text-sm tabular-nums">
-            {sale.profitBdtPoisha === null
-              ? "Profit unknown"
-              : `Profit ${formatBdt(sale.profitBdtPoisha)}`}
+            {sale.profitBdtPoisha === null ? (
+              "Profit unknown"
+            ) : (
+              <>
+                Profit <Money money={fromTaka(sale.profitBdtPoisha)} />
+              </>
+            )}
           </span>
         </span>
         <span className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -61,7 +66,7 @@ export default function SaleRow({ sale, onEdit, onMarkPaid }: ISaleRowProps) {
           <Button
             variant="outline"
             className="w-full"
-            aria-label={`Paid: ${customer}, ${formatBdt(sale.totalBdtPoisha)}`}
+            aria-label={`Paid: ${customer}, ${total.main}`}
             onClick={onMarkPaid}
           >
             <CheckIcon aria-hidden data-icon="inline-start" />

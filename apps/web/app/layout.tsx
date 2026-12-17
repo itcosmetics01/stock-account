@@ -9,6 +9,7 @@ import {
   THEME_COLOR_LIGHT,
 } from "@/lib/appMetadata";
 import { cn } from "@/lib/utils";
+import { THEME_SCRIPT } from "@/utils/theme";
 import "./globals.css";
 
 const hankenGrotesk = Hanken_Grotesk({
@@ -38,8 +39,14 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  // suppressHydrationWarning: THEME_SCRIPT adds the `dark` class and color-scheme to <html>
+  // before React starts, and browsers add attributes of their own (Chrome on iPhone does).
   return (
-    <html lang="en" className={cn("font-sans", hankenGrotesk.variable)}>
+    <html lang="en" className={cn("font-sans", hankenGrotesk.variable)} suppressHydrationWarning>
+      <head>
+        {/* Light or dark before the first paint (utils/theme.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <Providers>{children}</Providers>
       </body>

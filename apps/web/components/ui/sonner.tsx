@@ -8,18 +8,21 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { useTheme } from "@/hooks/useTheme";
 
 /** Above the bottom tab bar, so toasts (and their Undo buttons) stay within thumb reach. */
 const BOTTOM_OFFSET = "calc(env(safe-area-inset-bottom) + 5rem)";
 
 /**
- * Toasts follow the system light/dark setting, like the rest of the app. Sonner announces them in
- * an aria-live region.
+ * Toasts are light or dark like the rest of the app (the theme chosen under More). Sonner
+ * announces them in an aria-live region.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { theme } = useTheme();
+
   return (
     <Sonner
-      theme="system"
+      theme={theme}
       position="bottom-center"
       offset={{ bottom: BOTTOM_OFFSET }}
       mobileOffset={{ bottom: BOTTOM_OFFSET }}

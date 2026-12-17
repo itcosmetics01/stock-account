@@ -7,11 +7,15 @@ import { useInstallApp } from "@/hooks/useInstallApp";
 import { useIsOwner } from "@/hooks/useIsOwner";
 import { useSheet } from "@/hooks/useSheet";
 import { MORE_LINKS } from "../_config/moreLinks";
+import DisplaySettings from "./DisplaySettings";
 
 const ROW_CLASS_NAME =
   "flex min-h-16 w-full items-center gap-4 px-4 py-3 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset";
 
-/** Purchases, Shipments, Expenses, Settings, the Excel export and, until it's installed, Install app. */
+/**
+ * Purchases, Shipments, Expenses, Settings, the Excel export, Install app (until it's installed),
+ * and the display choices: light or dark, taka or euros.
+ */
 export default function MoreScreen() {
   const isOwner = useIsOwner();
   const { openSheet } = useSheet();
@@ -66,6 +70,7 @@ export default function MoreScreen() {
           </li>
         ) : null}
       </ul>
+      <DisplaySettings />
     </>
   );
 }

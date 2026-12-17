@@ -10,6 +10,6 @@ export default defineConfig({
   datasource: {
     url: env("DATABASE_URL"),
     // Only needed by `prisma migrate dev` against the local `prisma dev` server.
-    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
+    // DatabaseUrl: process.env.DATABASE_URL,
   },
 });

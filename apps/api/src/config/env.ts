@@ -6,7 +6,9 @@ import "dotenv/config";
 import { z } from "zod";
 
 const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  // Unset means production, so a host that doesn't set it (Vercel) still gets secure cookies and
+  // no dev CORS. .env sets development for local work, and the tests set test.
+  NODE_ENV: z.enum(["development", "test", "production"]).default("production"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
   DATABASE_URL: z
     .string({ error: "DATABASE_URL is required" })

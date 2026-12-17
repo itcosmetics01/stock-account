@@ -1,12 +1,21 @@
-import { formatBdt, type IProductView } from "@stock-sales/shared";
+"use client";
+
+import type { IProductView } from "@stock-sales/shared";
 import Link from "next/link";
 import StockStatusBadge from "@/components/shared/badges/StockStatusBadge";
+import { useMoneyFormat } from "@/hooks/useMoneyFormat";
 import { cn } from "@/lib/utils";
 
-/** One product in the Stock list. The stock number is the big one. */
+/** One product in the Stock list: cost, price and profit in taka and euros. The stock number is the big one. */
 export default function ProductRow({ product }: { product: IProductView }) {
+  const { fromTaka } = useMoneyFormat();
   const { stats } = product;
   const isArchived = product.archivedAt !== null;
+  const figures = [
+    { label: "Cost", money: fromTaka(stats.avgCostBdtPoisha) },
+    { label: "Price", money: fromTaka(product.sellPriceBdtPoisha) },
+    { label: "Profit", money: fromTaka(stats.marginBdtPoisha) },
+  ];
 
   return (
     <Link
@@ -22,20 +31,17 @@ export default function ProductRow({ product }: { product: IProductView }) {
           {[product.category, isArchived ? "Archived" : null].filter(Boolean).join(" · ") ||
             "No category"}
         </p>
-        <p className="mt-1 flex flex-wrap gap-x-3 text-sm tabular-nums">
-          <span>
-            <span className="text-muted-foreground">Cost </span>
-            {formatBdt(stats.avgCostBdtPoisha)}
-          </span>
-          <span>
-            <span className="text-muted-foreground">Price </span>
-            {formatBdt(product.sellPriceBdtPoisha)}
-          </span>
-          <span>
-            <span className="text-muted-foreground">Profit </span>
-            {formatBdt(stats.marginBdtPoisha)}
-          </span>
-        </p>
+        <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm leading-snug tabular-nums">
+          {figures.map((figure) => (
+            <div key={figure.label}>
+              <dt className="text-muted-foreground">{figure.label}</dt>
+              <dd className="font-medium">{figure.money.main}</dd>
+              {figure.money.other ? (
+                <dd className="text-muted-foreground">{figure.money.other}</dd>
+              ) : null}
+            </div>
+          ))}
+        </dl>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <span className="text-4xl leading-none font-bold tabular-nums">

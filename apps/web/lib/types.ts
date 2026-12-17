@@ -43,3 +43,19 @@ export interface IChoiceOption<TValue extends string> {
   value: TValue;
   label: string;
 }
+
+/** How the page is drawn. */
+export type ITheme = "light" | "dark";
+
+/** The theme chosen under More: the phone's setting ("system"), or always light or dark. */
+export type IThemePreference = "system" | ITheme;
+
+/** Which currency comes first for amounts kept in taka, chosen under More. The other shows beside it. */
+export type IDisplayCurrency = "BDT" | "EUR";
+
+/** An amount ready to show in both currencies: `main` first, then `other` beside it. */
+export interface IMoneyText {
+  main: string;
+  /** `null` when there's nothing to convert: an unknown amount, or no rate yet. */
+  other: string | null;
+}

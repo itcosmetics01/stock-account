@@ -32,8 +32,11 @@ export default function LoginForm() {
       onError: (error) => applyFormErrors(error, form),
     });
 
+  // method="post": if Sign in is tapped before React has started (a slow phone), the browser
+  // sends the form itself. A GET would put the email and password in the address bar, the
+  // history and the server's log. A POST to /login just shows the form again.
   return (
-    <form noValidate onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}>
+    <form noValidate method="post" onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}>
       <FieldGroup>
         <FormField
           control={form.control}

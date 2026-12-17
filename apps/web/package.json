@@ -4,6 +4,9 @@
   "private": true,
   "description": "Stock & Sales web app: Next.js 16 PWA. UI only: it talks to the API through /api.",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "predev": "node scripts/copyScannerWasm.ts",
     "dev": "next dev --port 3000",

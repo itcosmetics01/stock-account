@@ -8,7 +8,7 @@ import { prisma } from "../src/lib/prisma.js";
 import { hashPassword } from "../src/utils/password.js";
 import { isoDateToDate, todayIsoDate } from "@stock-sales/shared";
 
-const DEMO_EMAIL = "demo@example.com";
+const DEMO_EMAIL = "admin@gmail.com";
 const RATE = 142;
 
 const main = async () => {

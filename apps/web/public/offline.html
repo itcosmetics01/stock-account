@@ -2,19 +2,33 @@
 <!--
   Shown by the service worker (public/sw.js) instead of a page when there is no connection.
   Self-contained: no app code, styles or fonts, which may not be cached. The colours are the app's
-  (app/globals.css), the name is APP_NAME (lib/appMetadata.ts): keep them in step by hand.
+  (app/globals.css), the theme key is THEME_STORAGE_KEY (utils/theme.ts) and the name is APP_NAME
+  (lib/appMetadata.ts): keep them in step by hand.
 -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1a19" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <title>Offline · Stock &amp; Sales</title>
+    <script>
+      // Light or dark as chosen in the app (More → Display), or the device's setting.
+      try {
+        var preference = localStorage.getItem("stock-sales:theme");
+        var dark =
+          preference === "dark" ||
+          (preference !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+        document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+          meta.setAttribute("content", dark ? "#1a1a19" : "#ffffff");
+        });
+      } catch (error) {}
+    </script>
     <style>
       :root {
+        color-scheme: light;
         --background: #ffffff;
         --foreground: #111110;
         --muted-foreground: #585854;
@@ -22,15 +36,14 @@
         --primary-foreground: #ffffff;
         --ring: #111110;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --background: #1a1a19;
-          --foreground: #f2f2ef;
-          --muted-foreground: #a9a9a3;
-          --primary: #f2f2ef;
-          --primary-foreground: #111110;
-          --ring: #f2f2ef;
-        }
+      :root.dark {
+        color-scheme: dark;
+        --background: #1a1a19;
+        --foreground: #f2f2ef;
+        --muted-foreground: #a9a9a3;
+        --primary: #f2f2ef;
+        --primary-foreground: #111110;
+        --ring: #f2f2ef;
       }
       * {
         box-sizing: border-box;

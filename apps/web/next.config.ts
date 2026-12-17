@@ -1,9 +1,21 @@
+import os from "node:os";
 import path from "node:path";
 import type { NextConfig } from "next";
 import { env } from "./lib/env.ts";
 
 /** Turbopack and output tracing must see the whole monorepo (packages/shared, hoisted node_modules). */
 const MONOREPO_ROOT = path.join(import.meta.dirname, "../..");
+
+/**
+ * This computer's own network addresses, like 192.168.1.62, read when the dev server starts.
+ * `next dev` only trusts localhost: a phone on the same Wi-Fi opening http://192.168.1.62:3000
+ * would get the page but not its dev connection (/_next/hmr), so React would never start and
+ * the sign-in form would do nothing.
+ */
+const LOCAL_NETWORK_ADDRESSES = Object.values(os.networkInterfaces())
+  .flatMap((addresses) => addresses ?? [])
+  .filter((address) => address.family === "IPv4" && !address.internal)
+  .map((address) => address.address);
 
 /**
  * This build's id (lib/buildId.ts). The service worker is registered as /sw.js?v=<id> and names its
@@ -33,6 +45,8 @@ const nextConfig: NextConfig = {
   // `next dev` would otherwise write an AGENTS.md with instructions for AI coding tools.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // Lets a phone on the same Wi-Fi use `npm run dev` (see LOCAL_NETWORK_ADDRESSES).
+  allowedDevOrigins: LOCAL_NETWORK_ADDRESSES,
 
   /**
    * Same origin: the browser only calls /api/*, which Next.js proxies to the API. The session

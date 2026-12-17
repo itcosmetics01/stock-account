@@ -48,6 +48,15 @@ export const formatEur = (cents: number | null | undefined, fallback = "—"): s
   return euros < 0 ? `-€${EURO_FORMAT.format(-euros)}` : `€${EURO_FORMAT.format(euros)}`;
 };
 
+/**
+ * A taka amount in euro cents at `eurToBdt` taka per €1: 14_200 poisha at 142 → 100 cents (€1).
+ * Unrounded, like the costing results; formatEur rounds it.
+ */
+export const bdtToEurCents = (poisha: number, eurToBdt: number): number => poisha / eurToBdt;
+
+/** A euro amount in taka poisha at `eurToBdt` taka per €1: 650 cents at 142 → 92_300 poisha (৳923). */
+export const eurCentsToBdtPoisha = (cents: number, eurToBdt: number): number => cents * eurToBdt;
+
 /** A rate in taka per €1: 142.5 → "৳142.5". */
 export const formatRate = (eurToBdt: number): string => `৳${RATE_FORMAT.format(eurToBdt)}`;
 

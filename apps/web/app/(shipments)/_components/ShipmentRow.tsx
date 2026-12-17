@@ -1,15 +1,16 @@
+"use client";
+
 import {
-  formatBdt,
-  formatEur,
   formatShortDate,
   SHIPMENT_METHOD_LABELS,
   SHIPMENT_STATUS_LABELS,
   type IShipmentView,
 } from "@stock-sales/shared";
 import { Badge } from "@/components/ui/badge";
+import { useMoneyFormat } from "@/hooks/useMoneyFormat";
 import { pluralize } from "@/lib/utils";
 
-/** One shipment: goods value, shipping % and customs per €100. Tap to edit. */
+/** One shipment: goods value, shipping % and customs per €100, at the shipment's own rate. Tap to edit. */
 export default function ShipmentRow({
   shipment,
   onEdit,
@@ -17,10 +18,12 @@ export default function ShipmentRow({
   shipment: IShipmentView;
   onEdit: () => void;
 }) {
+  const { fromEuros, fromTaka } = useMoneyFormat();
+  const rate = shipment.eurToBdt;
   const figures = [
-    { label: "Goods", value: formatEur(shipment.goodsEurCents) },
-    { label: "Shipping", value: `${shipment.shippingPercent.toFixed(1)}%` },
-    { label: "Customs / €100", value: formatBdt(shipment.customsPer100EurBdtPoisha) },
+    { label: "Goods", value: fromEuros(shipment.goodsEurCents, { rate }) },
+    { label: "Shipping", value: { main: `${shipment.shippingPercent.toFixed(1)}%`, other: null } },
+    { label: "Customs / €100", value: fromTaka(shipment.customsPer100EurBdtPoisha, { rate }) },
   ];
 
   return (
@@ -46,7 +49,12 @@ export default function ShipmentRow({
         {figures.map((figure) => (
           <span key={figure.label}>
             <span className="block text-xs text-muted-foreground">{figure.label}</span>
-            <span className="block text-base font-semibold tabular-nums">{figure.value}</span>
+            <span className="block text-base font-semibold tabular-nums">{figure.value.main}</span>
+            {figure.value.other ? (
+              <span className="block text-xs text-muted-foreground tabular-nums">
+                {figure.value.other}
+              </span>
+            ) : null}
           </span>
         ))}
       </span>

@@ -1,22 +1,34 @@
-import { formatBdt, type ISummaryView } from "@stock-sales/shared";
+"use client";
+
+import { formatRate, type ISummaryView } from "@stock-sales/shared";
 import Link from "next/link";
 import type { Route } from "next";
 import type { ReactNode } from "react";
+import { useMoneyFormat } from "@/hooks/useMoneyFormat";
+import type { IMoneyText } from "@/lib/types";
 import { cn, pluralize } from "@/lib/utils";
+import { formatMoneyText } from "@/utils/moneyText";
 
 interface ISummaryCardProps {
   label: string;
-  value: string;
+  /** A count, or an amount in both currencies. */
+  value: string | IMoneyText;
   detail?: ReactNode;
   href?: Route;
   className?: string;
 }
 
 function SummaryCard({ label, value, detail, href, className }: ISummaryCardProps) {
+  const { main, other } = typeof value === "string" ? { main: value, other: null } : value;
   const content = (
     <>
       <p className="text-base text-muted-foreground">{label}</p>
-      <p className="mt-1 text-3xl leading-none font-bold tracking-tight tabular-nums">{value}</p>
+      <p className="mt-1 text-3xl leading-none font-bold tracking-tight tabular-nums">{main}</p>
+      {other ? (
+        <p className="mt-1 text-lg leading-tight font-semibold text-muted-foreground tabular-nums">
+          {other}
+        </p>
+      ) : null}
       {detail ? <p className="mt-2 text-sm text-muted-foreground">{detail}</p> : null}
     </>
   );
@@ -36,9 +48,12 @@ function SummaryCard({ label, value, detail, href, className }: ISummaryCardProp
   );
 }
 
-/** The period's figures. Net profit is the largest. */
+/** The period's figures in taka and euros (which comes first is chosen under More). Net profit is the largest. */
 export default function SummaryCards({ summary }: { summary: ISummaryView }) {
+  const { eurToBdt, fromTaka } = useMoneyFormat();
   const isLoss = summary.netProfitBdtPoisha < 0;
+  const netProfit = fromTaka(summary.netProfitBdtPoisha);
+  const { cashSpent } = summary;
 
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -50,21 +65,37 @@ export default function SummaryCards({ summary }: { summary: ISummaryView }) {
             isLoss && "text-destructive",
           )}
         >
-          {summary.display.netProfit}
+          {netProfit.main}
         </p>
+        {netProfit.other ? (
+          <p
+            className={cn(
+              "mt-2 text-2xl leading-none font-semibold tabular-nums",
+              isLoss ? "text-destructive/80" : "text-muted-foreground",
+            )}
+          >
+            {netProfit.other}
+          </p>
+        ) : null}
         <p className="mt-3 text-sm text-muted-foreground">
-          {summary.display.grossProfit} from sales − {summary.display.expenses} expenses
+          {formatMoneyText(fromTaka(summary.grossProfitBdtPoisha))} from sales −{" "}
+          {formatMoneyText(fromTaka(summary.expensesBdtPoisha))} expenses
         </p>
+        {eurToBdt ? (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Euros at {formatRate(eurToBdt)} per €1, the rate in Settings
+          </p>
+        ) : null}
       </div>
       <SummaryCard
         label="Sales"
-        value={summary.display.revenue}
+        value={fromTaka(summary.revenueBdtPoisha)}
         detail={`${pluralize(summary.salesCount, "sale")} · ${pluralize(summary.itemsSold, "item")}`}
         href="/sales"
       />
       <SummaryCard
         label="Customers owe you"
-        value={summary.display.unpaid}
+        value={fromTaka(summary.unpaidBdtPoisha)}
         detail={
           summary.unpaidCount > 0
             ? `${pluralize(summary.unpaidCount, "unpaid sale")}`
@@ -84,7 +115,7 @@ export default function SummaryCards({ summary }: { summary: ISummaryView }) {
       />
       <SummaryCard
         label="Stock value"
-        value={summary.display.stockValue}
+        value={fromTaka(summary.stockValueBdtPoisha)}
         detail={
           summary.productsMissingCost > 0
             ? `${pluralize(summary.productsMissingCost, "product")} without a cost not counted`
@@ -93,10 +124,10 @@ export default function SummaryCards({ summary }: { summary: ISummaryView }) {
       />
       <SummaryCard
         label="Cash spent"
-        value={summary.display.cashSpent}
-        detail={`Goods ${formatBdt(summary.cashSpent.goodsBdtPoisha)} · shipping and customs ${formatBdt(
-          summary.cashSpent.shippingBdtPoisha + summary.cashSpent.customsBdtPoisha,
-        )} · expenses ${formatBdt(summary.cashSpent.expensesBdtPoisha)}`}
+        value={fromTaka(cashSpent.totalBdtPoisha)}
+        detail={`Goods ${formatMoneyText(fromTaka(cashSpent.goodsBdtPoisha))} · shipping and customs ${formatMoneyText(
+          fromTaka(cashSpent.shippingBdtPoisha + cashSpent.customsBdtPoisha),
+        )} · expenses ${formatMoneyText(fromTaka(cashSpent.expensesBdtPoisha))}`}
         className="col-span-2"
       />
     </div>

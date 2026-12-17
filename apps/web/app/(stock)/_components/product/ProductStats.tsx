@@ -1,16 +1,21 @@
-import { formatBdt, type IProductView } from "@stock-sales/shared";
+"use client";
+
+import type { IProductView } from "@stock-sales/shared";
+import { useMoneyFormat } from "@/hooks/useMoneyFormat";
 import { pluralize } from "@/lib/utils";
 
-/** Cost each, sells for, profit each, bought, sold and stock value. */
+/** Cost each, sells for, profit each, bought, sold and stock value. Amounts in taka and euros. */
 export default function ProductStats({ product }: { product: IProductView }) {
+  const { fromTaka } = useMoneyFormat();
   const { stats } = product;
+  const count = (value: number) => ({ main: value.toLocaleString("en-IN"), other: null });
   const figures = [
-    { label: "Cost each", value: formatBdt(stats.avgCostBdtPoisha) },
-    { label: "Sells for", value: formatBdt(product.sellPriceBdtPoisha) },
-    { label: "Profit each", value: formatBdt(stats.marginBdtPoisha) },
-    { label: "Bought", value: stats.purchased.toLocaleString("en-IN") },
-    { label: "Sold", value: stats.sold.toLocaleString("en-IN") },
-    { label: "Stock value", value: formatBdt(stats.stockValueBdtPoisha) },
+    { label: "Cost each", value: fromTaka(stats.avgCostBdtPoisha) },
+    { label: "Sells for", value: fromTaka(product.sellPriceBdtPoisha) },
+    { label: "Profit each", value: fromTaka(stats.marginBdtPoisha) },
+    { label: "Bought", value: count(stats.purchased) },
+    { label: "Sold", value: count(stats.sold) },
+    { label: "Stock value", value: fromTaka(stats.stockValueBdtPoisha) },
   ];
 
   return (
@@ -19,7 +24,10 @@ export default function ProductStats({ product }: { product: IProductView }) {
         {figures.map((figure) => (
           <div key={figure.label}>
             <dt className="text-sm text-muted-foreground">{figure.label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{figure.value}</dd>
+            <dd className="text-xl font-semibold tabular-nums">{figure.value.main}</dd>
+            {figure.value.other ? (
+              <dd className="text-sm text-muted-foreground tabular-nums">{figure.value.other}</dd>
+            ) : null}
           </div>
         ))}
       </dl>
