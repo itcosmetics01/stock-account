@@ -159,6 +159,7 @@ Choices that `BUILD_PROMPT.md` leaves open, each with one line on why.
 - **An unset `NODE_ENV` means `production` in the API, and Vercel never sets it:** as a project variable it breaks `next build` (`development`) or makes npm skip the build tools (`production`). A host that forgets it still gets Secure cookies and no CORS. `.env.example` sets `development` for local work.
 - **The API gives Prisma its own `pg.Pool`, registered with `attachDatabasePool` from `@vercel/functions`:** Vercel pauses idle instances, and a paused pool can't close its idle connections. Off Vercel the call does nothing, and `disposeExternalPool` keeps `$disconnect()` closing the pool.
 - **`DATABASE_URL` is Prisma Postgres's direct connection, not the pooled one:** Prisma recommends the direct connection for migrations, and a small team stays far below its connection limit.
+- **`.vercelignore` repeats `.gitignore`'s secret and generated entries:** the Vercel CLI uploads from a computer and doesn't read `.gitignore`, so without it `vercel deploy` would upload the `.env` files.
 - **Both apps pin Node `24.x` in `engines`:** Vercel otherwise builds and runs on its newest default. This matches `.nvmrc`.
 
 ## Dependencies

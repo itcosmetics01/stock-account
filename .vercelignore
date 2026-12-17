@@ -1,0 +1,14 @@
+# What the Vercel CLI must not upload when deploying from a computer (`vercel deploy`). The CLI
+# doesn't read .gitignore, so this repeats what matters: secrets and generated files. Vercel's
+# build makes the generated files itself.
+.env
+.env.*
+!.env.example
+node_modules
+dist
+.next
+apps/api/src/generated
+apps/web/public/zxing
+coverage
+*.tsbuildinfo
+*.log

@@ -71,6 +71,18 @@ In both projects, open **Settings → Functions → Function Region** and choose
 - **Push to `main`:** both projects rebuild. The API's build applies new migrations before the new version goes live. Vercel skips a project when nothing it uses changed.
 - **Push to another branch:** you get a preview deployment, behind Vercel's login. Previews never migrate the database. But they use the same environment variables, so they read and write the production data unless you give the Preview environment its own `DATABASE_URL`.
 - **Instant Rollback** brings back old code, not an old database: migrations stay applied.
+- **Who can deploy:** Vercel builds a pushed commit only if its author's GitHub account is linked to a member of the Vercel team. A Hobby team has one member, so commit with that member's GitHub identity. Any other author's push shows as **Blocked**.
+
+## Deploying from your computer
+
+Without a GitHub connection, deploy what's on your computer with the Vercel CLI (`npm i -g vercel`, then `vercel login`). Run it from the repository root, API first:
+
+```sh
+vercel link --yes --scope <team> --project <api-project> && vercel deploy --prod
+vercel link --yes --scope <team> --project <web-project> && vercel deploy --prod
+```
+
+Each `vercel link` switches which project the folder deploys to (`.vercel/` is git-ignored). The CLI doesn't read `.gitignore`, so `.vercelignore` keeps the `.env` files and generated folders out of the upload.
 
 ## Good to know
 
